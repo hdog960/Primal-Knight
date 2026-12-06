@@ -3648,3 +3648,58 @@
     white-space:normal; overflow-wrap:anywhere;
   }
 }
+
+/* 2026-12 iPhone landscape shell: the five hubs become a slim right-hand rail,
+   giving the battlefield the full height under the header. The 960x540 scene is
+   bottom-anchored so the wall, hero and skill bar are always visible; at most
+   ~20% of the sky may be trimmed before the scene shrinks and letterboxes. */
+@media (orientation:landscape) and (max-height:460px) {
+  #app {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto minmax(0,1fr);
+  }
+  #app > .top { grid-column:1 / -1; grid-row:1; }
+  #app > .game-shell { grid-column:1; grid-row:2; min-width:0; min-height:0; }
+  #app > .nav {
+    grid-column:2; grid-row:2;
+    width:calc(76px + env(safe-area-inset-right)); height:auto;
+    flex-direction:column; justify-content:stretch; gap:4px;
+    padding:4px calc(4px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 4px;
+    border-top:0; border-left:4px double #e0b66d;
+    overflow:hidden;
+  }
+  #app > .nav .nav-item { flex:1 1 0; min-width:0; min-height:44px; max-width:none; width:100%; }
+  #app > .nav .nav-item b { font-size:9px; letter-spacing:.4px; }
+  #app > .nav .pixel-symbol { height:22px; }
+  #app > .nav .nav-item:before, #app > .nav .nav-item:after { display:none; }
+
+  .battlefield { container-type:size; }
+  .battlefield canvas#game {
+    position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+    width:min(100cqw, calc(100cqh * 2.2222)); height:auto; aspect-ratio:16 / 9;
+    max-width:none; max-height:none; object-fit:fill;
+  }
+  /* Keep the canvas skill bar (bottom centre) clear: controls go to the
+     bottom-right corner in two rows, hero/ability tags to the bottom-left. */
+  #battlefield .fight-actions {
+    left:auto; right:6px; bottom:6px;
+    display:flex; flex-wrap:wrap; justify-content:flex-end; align-content:flex-end;
+    gap:4px; max-width:min(212px, 30%);
+  }
+  #battlefield .fight-actions button {
+    min-height:44px; min-width:44px; padding:4px 9px; font-size:11px;
+  }
+  #battlefield .hero-tag { left:8px; right:auto; bottom:6px; padding:5px 8px; font-size:11px; }
+  #battlefield .doctrine-hud { left:8px; right:auto; bottom:44px; }
+  /* Slimmer top HUD so approaching enemies are not hidden behind it. */
+  #battlefield .hud-top { top:4px; left:6px; right:6px; gap:6px; }
+  #battlefield .hudbox { min-width:0; padding:3px 9px; }
+  #battlefield .hudbox .small { font-size:7.5px; letter-spacing:1px; }
+  #battlefield .hudbox strong { font-size:12px; margin-top:0; }
+  #battlefield .hudbox .realm-atmosphere { display:none; }
+  #battlefield .hudbox .hp-track, #battlefield .hudbox .wave-track { height:6px; margin-top:3px; }
+  /* Tier lobby: sections keep their natural height and the lobby scrolls,
+     instead of the tier list being squeezed and spilling under Siege Guard. */
+  #tierLobby > * { flex:0 0 auto; }
+}

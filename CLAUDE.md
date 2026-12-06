@@ -1,0 +1,42 @@
+# Primal Knight – Onslaught: working rules
+
+Static browser game (no build step) served by GitHub Pages from `main` at
+https://hdog960.github.io/Primal-Knight/. The owner plays it as an iPhone
+Home Screen web app, mostly in **landscape**. Pushing to `main` ships to players.
+
+## Shipping (every push to main)
+
+1. `python3 tools/stamp-build.py` — stamps one new build id into
+   `<meta name="pk-build">`, `game.js?v=` and `style.css?v=`. Installed Home Screen
+   copies compare pk-build with the live site and update themselves (silently
+   between sieges, via an "Update ready" button during a siege). **A push without
+   a new stamp never reaches installed copies.**
+2. Run the tests (below). All must pass.
+3. Check the change in a phone-sized browser if it touches layout or rendering:
+   844×390 and 667×375 landscape at minimum, 390×844 portrait if relevant.
+4. Commit with a plain message describing the player-visible change, push, then
+   confirm the Actions runs and the Pages deploy succeeded (`gh run list -R hdog960/Primal-Knight`).
+
+## Tests
+
+- Fast: `node --check game.js && for t in tests/*.js; do node "$t" || echo "FAIL $t"; done`
+- `tests/first-watch-siege-pressure.js` is a long simulation (~5 min); give it time.
+- Many older tests assert on source text. Prefer tests that run the engine or the
+  real page; when a layout change trips a text-pinning test, loosen the assertion
+  to the intent (e.g. `assetVersionAtLeast`) rather than reverting the fix.
+
+## Layout notes
+
+- Short landscape (`orientation:landscape and max-height:460px`): the five hubs are a
+  right-hand rail, the 960×540 canvas is bottom-anchored (wall, hero and skill bar
+  always visible; up to ~20% of sky trimmed), battle controls sit bottom-right and
+  hero/ability tags bottom-left so the canvas skill bar stays clear. Rules live at the
+  end of `style.css`.
+- `game.js` exposes `window.__PK_UPDATE_HOOKS__` (`busy`, `save`) for the updater in
+  `index.html`. Keep it accurate if run phases change.
+
+## Docs
+
+- Keep the README short and current. Do not prepend long dated checkpoint essays;
+  put a one-line entry in `CHANGELOG.md` instead.
+- `docs/` holds historical design and release notes; `docs/VISION.md` is the design intent.

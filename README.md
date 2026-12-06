@@ -1,3 +1,19 @@
+# Primal Knight – Onslaught
+
+One auto-firing knight defends a fortress wall against endless monster waves. Pick a
+difficulty tier, survive as long as you can, and spend what you earn across Hero,
+Power, Gear and Fortress upgrades. Static browser game built for iPhone (landscape),
+saved locally on the device.
+
+**Play:** https://hdog960.github.io/Primal-Knight/ — add it to the Home Screen; installed
+copies update themselves after each release.
+
+**Latest:** see [CHANGELOG.md](CHANGELOG.md). Development rules: [CLAUDE.md](CLAUDE.md).
+
+---
+
+## Development history (pre-December 2026 notes, kept for reference)
+
 **CURRENT DEVELOPMENT CHECKPOINT — 2026-11-11 (First Watch station discharge):** Active Priority 0.2 visual-combat milestone, not accepted/complete. Source commit `5ddb950777e02828906d2e13267e89b000e775ba` adds original ballista and thunder muzzle flashes at actual projectile spawn origins for the first 0.12 seconds of existing projectile life. Visual-only: no new gameplay timers, shot damage, targeting, progression, currencies or save fields. Previous head `7ab25714` fast gameplay, full quality and Pages all verified GREEN. **Next exact coding step:** inspect final-head gameplay/full quality/Pages Actions and fix completed red checks; inspect station discharge at iPhone landscape dimensions and test reduced motion; then continue original sprite-sheet/frame animation, Tier XVI–XVII earned balance and Tier IV lobby overlap QA. No physical iPhone or creator Tier IV acceptance claimed. New-head CI/Pages unverified at checkpoint writing.
 
 **CURRENT DEVELOPMENT CHECKPOINT — 2026-11-11 (First Watch specialist cast telegraphs):** Active milestone remains Priority 0.2 First Watch combat and iPhone readability. Source commit `c8a4f39570cbd8a8ef82b52df28f13a7cc3206d7` adds distinct world-space frost diamond, thorn root-fan, and rift split-portal warning glyphs driven by genuine specialist windup state; preserves cast timing, targeting, combat coordinates, rewards, save schema and earned progression. Static V8 compilation passed. Previous head `fa9db3fa` full quality was GREEN; new-head CI/Pages must be independently verified. **Next exact coding step:** verify final-head fast gameplay, full quality and Pages Actions, fix completed red checks before new features; inspect specialist floor glyphs, bow, boss warnings and Tier IV lobby at iPhone landscape dimensions; investigate genuinely earned Tier XVI–XVII balance. Tier IV creator approval and physical iPhone QA remain outstanding.

@@ -23,6 +23,7 @@ jobs:
       - name: Critical game and save regressions
         run: |
           node tests/cache-version-contract.js
+          node tests/home-screen-update.js
           node tests/smoke.js
           node tests/battle-tier-keyboard.js
           node tests/save-live-continuity.js
