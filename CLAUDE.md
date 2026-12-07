@@ -33,8 +33,10 @@ ships to players.
   scene, ability/level tags, Siege Guard line, then controls docked at the bottom).
   No backdrop image around the scene. Combat announcements and the pause panel
   share the scene's grid cell. Rules live at the end of `style.css`.
-- Art: the hero and bow are painted into `assets/foreground.png`; never draw a
-  second hero/bow over them. `foreground_source.png` is the untouched original
+- Art: the hero and bow are painted into `assets/foreground.png` (the bow was
+  repainted by hand in Dec 2026, grip ~(604,334), arrow tip ~(628,333)); never draw a
+  second hero/bow over them. Hero shots are simulated from (496,390); the renderer
+  blends new arrows from the bow tip. Do not move the simulated origin: it changes balance. `foreground_source.png` is the untouched original
   (it still contains baked landscape patches). Each territory's ground continues
   under the battlements via `territoryGroundStrip()`.
 

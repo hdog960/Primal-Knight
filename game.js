@@ -5113,6 +5113,12 @@ function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(ru
   const length=Math.hypot(dx,dy)||1;
   const ux=dx/length,uy=dy/length,px=-uy,py=ux;
   ctx.save();ctx.lineCap='square';ctx.lineJoin='miter';
+  // Hero arrows are simulated from behind the hero (496,390). Draw them leaving
+  // the painted bow (628,333) and blend onto the real path over 0.16s. Visual only.
+  if(s.kind==='arrow'&&s.originX<560){
+   const blend=clamp(1-(1.8-s.life)/.16,0,1);
+   if(blend>0)ctx.translate((628-s.originX)*blend,(333-s.originY)*blend);
+  }
   if(s.kind==='lightning'){
    // A broken electric path is distinct from the straight physical bolts.
    ctx.strokeStyle='#78dfff';ctx.lineWidth=3;ctx.beginPath();
