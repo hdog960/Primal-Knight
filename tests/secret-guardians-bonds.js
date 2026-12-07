@@ -74,6 +74,8 @@ assert.equal(p.inventory.filter(g=>g.id.startsWith('signal_1_')).length,4);
 assert(h.renderArmoryShowcase===undefined||typeof h.renderArmoryShowcase==='function');
 // The two-piece damage bond works with a helmet that otherwise has no offensive contribution.
 p.equipped.amulet='signal_1_147';
+// Storm Conductor has no fortress-HP modifier, so small gear bonuses are not lost to rounding.
+p.combatPassive='conductor';
 const damageOne=h.damage(),wallOne=h.maxWall();
 assert.equal(h.explorerSetStatus().count,1);assert.equal(h.explorerSetStatus().damage,0);
 p.equipped.helm='signal_1_47';

@@ -54,17 +54,18 @@ const hunterHit=10000-enemy.hp;
 p.combatPassive='conductor';h.hurt(normal,100,'arrow');
 const normalHit=10000-normal.hp;
 assert(hunterHit>normalHit,'Predator passive genuinely increases physical arrow damage to specialist casters');
-assert(Math.abs(hunterHit/normalHit-1.08)<.001,'Predator damage bonus is bounded to precisely 8%');
+// Predator: +15% vs specialists; Conductor arrows −10%.
+assert(Math.abs(hunterHit/normalHit-(1.15/.90))<.001,'Predator vs Conductor arrow ratio is precisely bounded');
 const common=foe('goblin'),commonBase=foe('goblin');run.enemies=[common,commonBase];
 p.combatPassive='hunter';h.hurt(common,100,'arrow');
 p.combatPassive='conductor';h.hurt(commonBase,100,'arrow');
-assert.equal(common.hp,commonBase.hp,'Predator does not boost every ordinary enemy, preserving a real trade-off');
+assert(Math.abs((10000-common.hp)/(10000-commonBase.hp)-1/.90)<.001,'Ordinary enemies: Predator arrows normal vs Conductor arrows −10% (Predator pays with −10% wall HP)');
 
 const lightningBase=foe(),lightningBuff=foe();run.enemies=[lightningBase,lightningBuff];
 p.combatPassive='hunter';h.hurt(lightningBase,100,'lightning');
 p.combatPassive='conductor';h.hurt(lightningBuff,100,'lightning');
 assert(10000-lightningBuff.hp>10000-lightningBase.hp,'Storm Conductor boosts actual lightning damage');
-assert(Math.abs((10000-lightningBuff.hp)/(10000-lightningBase.hp)-1.10)<.001,'Conductor bonus is bounded to precisely 10%');
+assert(Math.abs((10000-lightningBuff.hp)/(10000-lightningBase.hp)-1.35)<.001,'Conductor lightning bonus is bounded to precisely 35%');
 assert(lightningBuff.slow>=.45,'Conductor applies a real short slow on lightning hit');
 assert.equal(lightningBase.slow,0,'Other passives do not silently gain the lightning slow');
 
@@ -88,7 +89,7 @@ function breach(passive){
 }
 const baseImpact=breach('hunter'),guardedImpact=breach('sentinel');
 assert(guardedImpact<baseImpact,'Sentinel protects fortress against real wall impacts');
-assert(guardedImpact>=1&&guardedImpact>=baseImpact*.87,'Sentinel protection is bounded, not invulnerability');
+assert(guardedImpact>=1&&guardedImpact>=baseImpact*.77,'Sentinel protection (−20%) is bounded, not invulnerability');
 
 p.level=5;p.combatDoctrine='storm';p.combatPassive='sentinel';
 p.runes.push({id:'stored-storm',type:'storm',tier:3});

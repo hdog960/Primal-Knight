@@ -62,8 +62,8 @@ const hunterMagic=(()=>{const w=world(1132),h=w.h,p=h.p(),r=h.run();
  p.level=8;p.combatPassive='hunter';r.phase='fighting';r.enemies=[target()];
  h.hurt(r.enemies[0],100,'arcane');return 10000-r.enemies[0].hp;
 })();
-assert(conductorMagic>hunterMagic,'Storm Conductor still boosts actual hero magic by 10%');
-assert(Math.abs(conductorMagic/hunterMagic-1.10)<.001,'Conductor magic bonus stays precisely bounded');
+assert(conductorMagic>hunterMagic,'Storm Conductor boosts actual hero magic by 35%');
+assert(Math.abs(conductorMagic/hunterMagic-1.35)<.001,'Conductor magic bonus stays precisely bounded');
 
 // A single fixed-build matrix exercises actual enemy waves rather than guessed damage
 // formulas or playtime projections. Only the *same seed* is compared per battle.

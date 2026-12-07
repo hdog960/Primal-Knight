@@ -54,6 +54,23 @@ ships to players.
   dispatches `pk:<name>` DOM events. Station/hero shots are drawn from painted launch
   points via `paintedLaunchPoint()` (visual only).
 
+## Balance notes
+
+- Tier gates: `tierAdvanceWaves` in game.js (every value must be a milestone wave for that
+  tier). `tierMilestone()` adds `unlockNext` to whichever milestone matches the gate.
+  Saves written before Dec 2026 (no `workshop` field, see `legacyGateSave`) keep the old
+  "Tier XVI wave 20 → Tier XVII" rule.
+- Older First Watch scenario tests set `window.__PK_LEGACY_GATES__` to replay the old gate
+  schedule: they verify features, not pacing. New pacing assertions belong in smoke.js.
+- Passives are archetypes with trade-offs (`passiveArrowFactor`, `passiveWallFactor`, plus
+  hunter crit/elite and conductor lightning/station-rate bonuses). The Tier XXX safety test
+  in balance.js must stay red for an unprepared maxed build.
+- Royal Workshop (`workshopData`, `ws()`): uncapped Gold sink, +0.75%/rank, ×1.09 price.
+- `tools/pacing-sim.js` plays the real engine with a greedy bot (`PK_PROGRESS=1` prints every
+  siege; `PK_GAME=path` compares another build). Run at 1× speed only. Finding (Dec 2026): a
+  greedy spender clears early tiers as fast as waves spawn (~10.6 s/wave), so long-term
+  pacing is set by deep waves and checkpoint (waystone) spacing, not by tier gates.
+
 ## Docs
 
 - Keep the README short and current. Do not prepend long dated checkpoint essays;

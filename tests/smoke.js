@@ -191,7 +191,7 @@ for(const id of ['ballista','cryo','midas','thunder','gravity']){
  assert(stationScreen.includes('aria-label="'+id+' pixel art icon"'),'Unique standalone sprite for Station '+id);
  assert(stationScreen.includes('data-action="station:'+id+'"'),'Existing Station upgrade action preserved');
 }
-assert.equal((stationScreen.match(/class="forge-pixel-icon"/g)||[]).length,5,'Every Station card uses a self-contained pixel-art icon');
+assert.equal((stationScreen.match(/class="forge-pixel-icon"/g)||[]).length,8,'Every Station and Royal Workshop card uses a self-contained pixel-art icon');
 assert(!stationScreen.includes('card-art"><span class="pixel-symbol'),'No Station card uses a cropped menu texture');
 hooks.p().gold+=100000;
 const stationRankBefore=hooks.p().stations.ballista||0;
@@ -469,13 +469,13 @@ assert(el('milestoneList').innerHTML.includes('The First and Last Gate'),'Origin
 assert(el('milestoneList').innerHTML.includes('THE FIRST WATCH'),'First Watch remains accessible on the new tier selection screen');
 
 
-// Dominion tier gates spread out earned progression after the first 16 tiers.
-for(const [tier,wave] of [[1,20],[13,20],[16,20],[17,100],[20,100],[21,150],[24,150],[25,250],[29,250],[30,null]])
+// Dec 2026: tier gates climb gradually (no jump from 20 to 100 at Tier XVII).
+for(const [tier,wave] of [[1,20],[2,25],[4,35],[8,50],[13,75],[16,100],[17,100],[18,125],[20,150],[21,150],[22,225],[25,250],[26,375],[29,500],[30,null]])
  assert.equal(hooks.tierAdvanceWave(tier),wave,'Tier '+tier+' requires a deliberately paced frontier milestone');
 assert.equal(hooks.tierMilestone(17,100).unlockNext,18,'Tier XVII 100th-wave win opens Tier XVIII');
 assert.equal(hooks.tierMilestone(21,150).unlockNext,22,'Tier XXI 150th-wave win opens Tier XXII');
 assert.equal(hooks.tierMilestone(25,250).unlockNext,26,'Tier XXV first Crest unlocks Tier XXVI');
-assert.equal(hooks.tierMilestone(29,250).unlockNext,30,'Tier XXIX Crest opens the final tier');
+assert.equal(hooks.tierMilestone(29,500).unlockNext,30,'Tier XXIX wave 500 opens the final tier');
 p09.unlockedTier=17;
 assert(!p09.milestones['17:100'],'Tier XVII century reward initially unclaimed');
 hooks.rewardMilestone(17,100);

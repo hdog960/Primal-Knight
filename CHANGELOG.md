@@ -2,6 +2,11 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-07 (balance pass 1)
+- **Tier gates climb gradually.** Unlocking the next tier now takes wave 20 at Tier I, rising through 25, 35, 40, 50, 60, 75 and 100 by Tier XVI, then 125 to 500 through Tier XXIX. No more sudden jump from wave 20 to wave 100 at Tier XVII. Tiers you've already unlocked stay unlocked.
+- **Real build choices.** Predator's Eye is now a crit sniper (+5% crit chance, +30% crit damage, +15% vs bosses and casters, −10% fortress HP). Storm Conductor is a controller (lightning and arcane +35% with chill, stations fire 20% faster, arrows −10%). Rampart Oath is a tank (+25% fortress HP, −20% wall damage, arrows −10%).
+- **Royal Workshop (Fortress → Stations).** Three endless Gold upgrades: Royal Armory (+0.75% damage per rank), Masons' Guild (+0.75% fortress HP) and Treasury Charter (+0.75% Gold). Prices rise 9% per rank, so banked Gold always turns into power.
+
 ## 2026-12-07 (later)
 - **Plays offline:** the Home Screen app now loads and plays with no signal. Updates still arrive first whenever you're online.
 - **Station attacks start at the stations:** ballista bolts leave the ballista's bolt tip and Stormcoil lightning leaves the crystal (visual only; damage and timing unchanged).
