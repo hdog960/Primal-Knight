@@ -4203,6 +4203,20 @@ function terrainSceneSvg(tier){
  pieces.push('</svg>');
  return pieces.join('');
 }
+// Battlement gaps sit just below the scene matte (y 346+). Mirror the matte's
+// lowest ground into a small cached strip so each territory's own ground shows
+// between the merlons instead of the Verdant meadow or a flat fill.
+let groundStripSource=null,groundStripCanvas=null;
+function territoryGroundStrip(matte){
+ if(groundStripSource===matte)return groundStripCanvas;
+ groundStripSource=matte;groundStripCanvas=null;
+ try{
+  const strip=document.createElement('canvas');strip.width=960;strip.height=64;
+  const g=strip.getContext('2d');g.translate(0,0);g.scale(1,-1);g.drawImage(matte,0,-346,960,346);
+  groundStripCanvas=strip;
+ }catch{groundStripCanvas=null;}
+ return groundStripCanvas;
+}
 let terrainCachedTier=0,terrainCachedImage=null;
 function territorySceneImage(tier){
  const normalized=territoryVista(tier).tier;
@@ -4741,7 +4755,7 @@ function territoryBossStaging(context,tier=run.tier,state=run,still=reduceMotion
  return {active:true,tier:normalized,marks:bossStageEdges.length+material.length*2,style,phase};
 }
 let staticSkyVignette=null; // Fixed resolution: reuse a single CanvasGradient, never allocate one per frame.
-function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(run.shakes>0&&!reduceMotion){ctx.translate(rnd(-2,2),rnd(-2,2));}if(background.complete&&background.naturalWidth){ctx.drawImage(background,0,0,w,h)}else{ctx.fillStyle='#223c45';ctx.fillRect(0,0,w,h)}const sceneTier=visibleTerritoryTier(),matte=territorySceneImage(sceneTier);if(matte&&matte.complete&&matte.naturalWidth)ctx.drawImage(matte,0,0,960,346);
+function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(run.shakes>0&&!reduceMotion){ctx.translate(rnd(-2,2),rnd(-2,2));}if(background.complete&&background.naturalWidth){ctx.drawImage(background,0,0,w,h)}else{ctx.fillStyle='#223c45';ctx.fillRect(0,0,w,h)}const sceneTier=visibleTerritoryTier(),matte=territorySceneImage(sceneTier);if(matte&&matte.complete&&matte.naturalWidth){ctx.drawImage(matte,0,0,960,346);const ground=territoryGroundStrip(matte);if(ground)ctx.drawImage(ground,0,346);}
  // Subtle animated fog and light make the illustrated environment breathe.
  if(!staticSkyVignette){staticSkyVignette=ctx.createLinearGradient(0,96,0,415);staticSkyVignette.addColorStop(0,'rgba(5,25,39,.08)');staticSkyVignette.addColorStop(1,'rgba(18,10,21,.13)');}
  ctx.fillStyle=staticSkyVignette;ctx.fillRect(0,90,960,350);
@@ -5128,86 +5142,17 @@ function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(ru
  }
  for(const t of run.particles){ctx.globalAlpha=clamp(t.life/t.max,0,1);ctx.fillStyle=t.color;ctx.fillRect(t.x,t.y,t.size,t.size)}ctx.globalAlpha=1;
  for(const f of run.floats){ctx.globalAlpha=clamp(f.life,0,1);ctx.fillStyle='#17101a';ctx.font='bold 15px Arial';ctx.fillText(f.text,f.x+1,f.y+2);ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y)}ctx.globalAlpha=1;
- // First Watch: authored four-stage hero bow sequence. Frame timing is
- // derived only from the existing live attack flash; no gameplay state added.
- // Draw the defender's equipment as a foreground layer behind the battlements.
- if(run.phase==='fighting'){
+ // The hero and bow are painted into the foreground wall art. Only a brief
+ // release flash is drawn here, on the painted bow, timed by the real attack
+ // flash (0.13s). Purely visual; never affects targeting, timing or damage.
+ if(run.phase==='fighting'&&!reduceMotion){
   const flash=clamp((Number(run.flashes)||0)/.13,0,1);
-  // shoot() creates a 0.13-second flash, not a 0..1 flash. Normalize
-  // against its real lifetime so release and follow-through actually render.
-  const phase=flash>.68?'release':flash>.35?'followthrough':flash>0?'recover':'guard';
-  const moving=!reduceMotion;
-  const breathe=moving&&phase==='guard'?Math.sin(run.time*2.2)*1.1:0;
-  const recoil=phase==='release'?-7:phase==='followthrough'?4:phase==='recover'?1:0;
-  const draw=phase==='guard'?11:phase==='release'?0:phase==='followthrough'?2:7;
-  ctx.save();ctx.translate(540+recoil,360+breathe);ctx.imageSmoothingEnabled=false;
-  // The First Watch defender's cloak is a separate, depth-layered silhouette.
-  // A planted stance braces against real shots, while chilled movement reads
-  // as a tighter, heavier cape. Motion is purely visual and never affects DPS.
-  const chilled=run.heroChill>0;
-  const capeSwing=moving?Math.sin(run.time*(chilled?1.2:3.1))*2.5:0;
-  const capeKick=phase==='release'?5:phase==='followthrough'?-3:0;
-  ctx.fillStyle='#101e2b';ctx.beginPath();
-  ctx.moveTo(-27,-9);ctx.lineTo(-33,14);ctx.lineTo(-27+capeSwing+capeKick,37);
-  ctx.lineTo(5+capeSwing+capeKick*.5,37);ctx.lineTo(1,12);ctx.lineTo(-9,-8);ctx.closePath();ctx.fill();
-  ctx.fillStyle=chilled?'#648ea4':'#7b3444';ctx.beginPath();
-  ctx.moveTo(-25,-8);ctx.lineTo(-29,15);ctx.lineTo(-23+capeSwing+capeKick,33);
-  ctx.lineTo(1+capeSwing+capeKick*.5,33);ctx.lineTo(-3,13);ctx.lineTo(-12,-7);ctx.closePath();ctx.fill();
-  ctx.fillStyle=chilled?'#b6e4f2':'#d7a36c';
-  ctx.fillRect(-25,15,3,12);ctx.fillRect(-20+capeSwing+capeKick,30,13,3);
-  // The planted shield-side arm and layered shoulder give the lone hero a
-  // readable, armored silhouette, not a floating bow on a static backdrop.
-  ctx.fillStyle='#172331';ctx.fillRect(-29,-12,20,12);
-  ctx.fillStyle='#627d91';ctx.fillRect(-26,-10,15,8);
-  ctx.fillStyle='#b1c6cf';ctx.fillRect(-24,-9,9,3);
-  ctx.fillStyle='#243344';ctx.fillRect(-16,-8,15,10);
-  ctx.fillStyle='#bd9860';ctx.fillRect(-14,-6,8,5);
-  // Different arm angles for guard, release, follow-through and recovery.
-  const elbow=phase==='release'?-9:phase==='followthrough'?4:phase==='recover'?-2:-6;
-  ctx.strokeStyle='#182330';ctx.lineWidth=10;ctx.beginPath();
-  ctx.moveTo(-11,-3);ctx.lineTo(-4+elbow,3);ctx.lineTo(2+draw,0);ctx.stroke();
-  ctx.strokeStyle='#7e9eb1';ctx.lineWidth=6;ctx.beginPath();
-  ctx.moveTo(-10,-3);ctx.lineTo(-4+elbow,3);ctx.lineTo(2+draw,0);ctx.stroke();
-  ctx.fillStyle='#e6c18c';ctx.fillRect(draw,-3,5,6);
-  // Bow limbs bend visibly under tension; the release snaps the string
-  // forward. Every frame retains a dark pixel outline.
-  const bend=phase==='guard'?17:phase==='release'?5:phase==='followthrough'?8:13;
-  ctx.strokeStyle='#302632';ctx.lineWidth=6;ctx.beginPath();
-  ctx.moveTo(-13,-28);ctx.quadraticCurveTo(bend,-5,10,27);ctx.stroke();
-  ctx.strokeStyle='#dba55b';ctx.lineWidth=3;ctx.beginPath();
-  ctx.moveTo(-13,-28);ctx.quadraticCurveTo(bend,-5,10,27);ctx.stroke();
-  const stringX=phase==='guard'?-10:phase==='release'?1:phase==='followthrough'?4:-5;
-  ctx.strokeStyle='#fff0cf';ctx.lineWidth=1.5;ctx.beginPath();
-  ctx.moveTo(-13,-28);ctx.lineTo(stringX,0);ctx.lineTo(10,27);ctx.stroke();
-  // A nocked arrow exists only before firing. In release and follow-through
-  // it travels outward with the actual flash, never while merely guarding.
-  if(phase==='guard'||phase==='recover'){
-   ctx.fillStyle='#e7c68c';ctx.fillRect(stringX,-2,23,3);
-   ctx.fillStyle='#f4e5c4';ctx.beginPath();ctx.moveTo(stringX+27,-3);
-   ctx.lineTo(stringX+33,0);ctx.lineTo(stringX+27,3);ctx.fill();
-   ctx.fillStyle='#c4d7de';ctx.fillRect(stringX-3,-4,4,2);
-   ctx.fillRect(stringX-3,2,4,2);
-  }else{
-   const travel=phase==='release'?24:47;
-   ctx.globalAlpha=phase==='release'?1:.62;
-   ctx.fillStyle='#ffe1a3';ctx.fillRect(travel,-2,24,3);
-   ctx.fillStyle='#fff4d0';ctx.beginPath();ctx.moveTo(travel+24,-4);
-   ctx.lineTo(travel+33,0);ctx.lineTo(travel+24,3);ctx.fill();
-   if(moving){
-    ctx.strokeStyle='#ffdf92';ctx.lineWidth=2;ctx.beginPath();
-    ctx.moveTo(travel-12,0);ctx.lineTo(travel-2,0);ctx.stroke();
-    ctx.fillStyle='#f4dca6';ctx.fillRect(travel-9,-7,4,3);
-   }
-   ctx.globalAlpha=1;
+  if(flash>0){
+   ctx.save();ctx.globalAlpha=.55*flash;ctx.strokeStyle='#ffe3a0';ctx.lineWidth=2;
+   ctx.beginPath();ctx.arc(608,334,10+(1-flash)*14,-1.1,.9);ctx.stroke();
+   ctx.globalAlpha=.8*flash;ctx.fillStyle='#fff4d2';ctx.fillRect(612,331,4,4);
+   ctx.restore();
   }
-  // Impact shimmer follows the real combat flash and respects reduced motion.
-  if(flash>0&&moving){
-   ctx.globalAlpha=phase==='release'?.7:phase==='followthrough'?.35:.14;
-   ctx.strokeStyle='#ffdf92';ctx.lineWidth=2;ctx.beginPath();
-   ctx.arc(2,0,22+(1-flash)*10,-.75,.48);ctx.stroke();
-   ctx.globalAlpha=1;
-  }
-  ctx.restore();
  }ctx.restore();}
 /* Alpha 0.12.14 — truthful specialist cast timer and interruption progress.
    Uses only the same live enemy windup and damage fields as combat; never

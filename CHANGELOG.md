@@ -2,6 +2,13 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-07
+- **Portrait battle cleaned up:** the wall no longer floats over a blurry strip of road; info boxes, milestone and patrol banner stack above the scene, the ability and level tags sit below it, and the battle buttons are docked at the bottom. Nothing overlaps.
+- **One bow:** removed the extra drawn arm, cape and bow that sat on top of the painted knight.
+- **Clean wall art:** removed leftover grass patches around the ballista, brazier, hood and crystal, and the bright squares between the battlements; each territory's ground now shows through the gaps.
+- **Hero Hall:** Battle Doctrine cards show their ability icons instead of random battlefield crops.
+- Status pop-ups appear at the top in portrait instead of covering the buttons.
+
 ## 2026-12-06
 - **iPhone landscape fixed:** the battle now shows the whole wall, the knight and the skill bar. Menu buttons moved to a slim rail on the right; battle buttons and the level tag moved to the corners; the top info boxes are slimmer.
 - **Tier lobby no longer overlaps** in landscape; the tier list scrolls normally.

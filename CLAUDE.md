@@ -2,7 +2,8 @@
 
 Static browser game (no build step) served by GitHub Pages from `main` at
 https://hdog960.github.io/Primal-Knight/. The owner plays it as an iPhone
-Home Screen web app, mostly in **landscape**. Pushing to `main` ships to players.
+Home Screen web app, in **portrait** (landscape must also work). Pushing to `main`
+ships to players.
 
 ## Shipping (every push to main)
 
@@ -13,7 +14,8 @@ Home Screen web app, mostly in **landscape**. Pushing to `main` ships to players
    a new stamp never reaches installed copies.**
 2. Run the tests (below). All must pass.
 3. Check the change in a phone-sized browser if it touches layout or rendering:
-   844×390 and 667×375 landscape at minimum, 390×844 portrait if relevant.
+   393×852 and 375×667 portrait first, then 844×390 landscape. Check a dark
+   territory too (e.g. Tier IV): raise `unlockedTier`/`selectedTier` in a test save.
 4. Commit with a plain message describing the player-visible change, push, then
    confirm the Actions runs and the Pages deploy succeeded (`gh run list -R hdog960/Primal-Knight`).
 
@@ -26,6 +28,15 @@ Home Screen web app, mostly in **landscape**. Pushing to `main` ships to players
   to the intent (e.g. `assetVersionAtLeast`) rather than reverting the fix.
 
 ## Layout notes
+
+- Portrait battle: `#battlefield` is a grid stack (HUD, milestone, patrol ribbon, 16:9
+  scene, ability/level tags, Siege Guard line, then controls docked at the bottom).
+  No backdrop image around the scene. Combat announcements and the pause panel
+  share the scene's grid cell. Rules live at the end of `style.css`.
+- Art: the hero and bow are painted into `assets/foreground.png`; never draw a
+  second hero/bow over them. `foreground_source.png` is the untouched original
+  (it still contains baked landscape patches). Each territory's ground continues
+  under the battlements via `territoryGroundStrip()`.
 
 - Short landscape (`orientation:landscape and max-height:460px`): the five hubs are a
   right-hand rail, the 960×540 canvas is bottom-anchored (wall, hero and skill bar

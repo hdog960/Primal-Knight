@@ -193,12 +193,12 @@ assert(css.includes('.boss-cast-track[data-ward="true"]'),'Defensive ward has it
 assert(html.includes('id="bossCastTrack"')&&html.includes('id="battlePauseStatus"'),'Real game HTML includes battle pause and boss timer');
 console.log('PASS: Alpha 0.10.9 pause-safe 1×/2× selection, background/intermission pause, clear state accessibility, live Ember/ward/crusher countdowns, and automatic HUD recovery.');
 
-// First Watch hero-cloak visual regression: the animation is drawn from live
-// combat/chill state and reduced-motion preference, without persistent fields.
-assert(source.includes("const chilled=run.heroChill>0;"),'Defender cloak reacts to real hero chill');
-assert(source.includes("const capeSwing=moving?Math.sin(run.time*(chilled?1.2:3.1))*2.5:0;"),'Reduced-motion disables cape sway');
-assert(source.includes("const capeKick=phase==='release'?5:phase==='followthrough'?-3:0;"),'Cloak responds to real attack poses');
-assert(source.includes("ctx.fillStyle=chilled?'#648ea4':'#7b3444';"),'Chill changes the cloak palette');
+// Hero rendering: the hero and bow are painted into the foreground art. No second
+// procedural cloak/arm/bow may be drawn over them; only a short release flash on the
+// painted bow, tied to the real attack flash and omitted for reduced motion.
+assert(!source.includes("const capeKick="),'No duplicate procedural cloak over the painted hero');
+assert(!source.includes("ctx.quadraticCurveTo(bend,-5,10,27)"),'No duplicate procedural bow over the painted bow');
+assert(source.includes("if(run.phase==='fighting'&&!reduceMotion){\n  const flash=clamp((Number(run.flashes)||0)/.13,0,1);"),'Release flash follows the real attack flash and respects reduced motion');
 
 // First Watch grounded marching animation remains a bounded render-only
 // effect, keyed to existing wobble and omitted for reduced-motion players.

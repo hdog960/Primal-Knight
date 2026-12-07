@@ -54,7 +54,8 @@ async function test(){
  assert.equal(h.clarityLensEnabled(),false);
  const out=h.buildBattlefieldComparison();
  assert.equal(out.width,1920);assert.equal(out.height,624);
- assert.deepEqual(composites.filter(x=>x.type==='image').map(x=>({x:x.x,y:x.y,w:x.w,h:x.h,lens:x.lens,same:x.sameSource})),
+ // Only full-frame captures count; the cached battlement ground strip is a separate scene layer.
+ assert.deepEqual(composites.filter(x=>x.type==='image'&&x.w===960&&x.h===540).map(x=>({x:x.x,y:x.y,w:x.w,h:x.h,lens:x.lens,same:x.sameSource})),
   [{x:0,y:64,w:960,h:540,lens:false,same:true},{x:960,y:64,w:960,h:540,lens:true,same:true}],'Two captures of the SAME real game canvas, exactly one LENS off and one on');
  assert(composites.filter(x=>x.type==='text').some(x=>x.value==='ORIGINAL · LENS OFF'));
  assert(composites.filter(x=>x.type==='text').some(x=>x.value==='TACTICAL CONTRAST · LENS ON'));
