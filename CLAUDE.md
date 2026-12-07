@@ -47,9 +47,15 @@ ships to players.
   end of `style.css`.
 - `game.js` exposes `window.__PK_UPDATE_HOOKS__` (`busy`, `save`) for the updater in
   `index.html`. Keep it accurate if run phases change.
+- Offline: `sw.js` keeps pages network-first and never touches `?check=` requests, so the
+  updater always sees the live build. Bump `CACHE` in sw.js to purge old caches.
+- Native app groundwork: `platform.js` (loaded before game.js) receives
+  `platformEvent('saved'|'levelUp'|'milestone', …)` from game.js. On the web it only
+  dispatches `pk:<name>` DOM events. Station/hero shots are drawn from painted launch
+  points via `paintedLaunchPoint()` (visual only).
 
 ## Docs
 
 - Keep the README short and current. Do not prepend long dated checkpoint essays;
-  put a one-line entry in `CHANGELOG.md` instead.
+  put a short entry in `CHANGELOG.md` instead. The old progress log is `docs/HISTORY.md`.
 - `docs/` holds historical design and release notes; `docs/VISION.md` is the design intent.

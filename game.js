@@ -1924,7 +1924,7 @@ function rewardMilestone(tier,wave){
  if(p.milestones[key]||!tierMilestones(tier).includes(wave))return false;
  const prize=tierMilestone(tier,wave);
  let runeReserved=false,gearReserved=false;
- p.milestones[key]=true;
+ p.milestones[key]=true;platformEvent('milestone',{tier,wave});
  if(prize.kind==='starter'){p.gold+=prize.gold;p.essence+=prize.essence;p.knowledge+=prize.knowledge;p.points+=prize.points;}
  if(prize.kind==='gold')p.gold+=prize.amount;
  if(prize.kind==='essence')p.essence+=prize.amount;
@@ -3124,7 +3124,7 @@ function retreatFromSiege(){
 }
 function legacyCost(row){return Math.ceil(row[3]*(1+lr(row[0])*.35+Math.pow(lr(row[0]),1.35)*.26));}
 const lvlNeed=()=>Math.floor(65*Math.pow(p.level,1.34));const n=(obj,key)=>obj[key]||0;const skill=id=>n(p.skills,id);const station=id=>n(p.stations,id);const t=id=>n(p.training,id);const res=id=>n(p.research,id);const sup=id=>n(p.suppression,id);
-function xpAdd(amount){p.xp+=Math.floor(amount*(1+t('xp')*.025+skill('wisdom')*.07)*(1+Math.min(16,res('almanac'))*.015)*(1+dominionBonus('xp')));while(p.xp>=lvlNeed()){p.xp-=lvlNeed();p.level++;p.points+=2;notice('LEVEL UP! +2 SKILL POINTS');}}
+function xpAdd(amount){p.xp+=Math.floor(amount*(1+t('xp')*.025+skill('wisdom')*.07)*(1+Math.min(16,res('almanac'))*.015)*(1+dominionBonus('xp')));while(p.xp>=lvlNeed()){p.xp-=lvlNeed();p.level++;p.points+=2;notice('LEVEL UP! +2 SKILL POINTS');platformEvent('levelUp',{level:p.level});}}
 // Alpha 0.14.7: detect external changes on storage/foreground events as well
 // as during synchronous saves. Never mutate another session's primary bytes.
 function pauseForUnsafeSave(){
@@ -3153,6 +3153,9 @@ function onCharacterStorageChange(event){
  return verifyPrimaryContinuity();
 }
 // The last verified primary is only rotated into a checkpoint after commit.
+// Platform bridge (platform.js): native haptics, Game Center and save mirroring
+// inside the future iPhone app; a harmless DOM event on the web.
+function platformEvent(name,detail){try{if(typeof window!=='undefined'&&window.PKPlatform&&typeof window.PKPlatform.event==='function')window.PKPlatform.event(name,detail);}catch{}}
 function save(){
  if(saveWriteBlocked)return false;
  let serialized;
@@ -3208,6 +3211,7 @@ function save(){
  recoveryWrites++;
  if(!readRecoveryCheckpoint()&&recoveryWrites===1)
   recoverySnapshotFailed=!writeRecoveryCheckpoint(serialized);
+ platformEvent('saved',{raw:serialized});
  return true;
 }
 function saveRecoverySummary(){
@@ -4203,6 +4207,13 @@ function terrainSceneSvg(tier){
  pieces.push('</svg>');
  return pieces.join('');
 }
+// Painted launch points in assets/foreground.png (960x540 scene coordinates).
+function paintedLaunchPoint(s){
+ if(s.kind==='arrow'&&s.originX<560)return [628,333];
+ if(s.kind==='ballista')return [127,264];
+ if(s.kind==='lightning')return [857,310];
+ return null;
+}
 // Battlement gaps sit just below the scene matte (y 346+). Mirror the matte's
 // lowest ground into a small cached strip so each territory's own ground shows
 // between the merlons instead of the Verdant meadow or a flat fill.
@@ -5088,7 +5099,7 @@ function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(ru
   // Station effects do not create extra damage, targeting or allocations.
   if(!reduceMotion&&(s.kind==='ballista'||s.kind==='lightning')&&s.life>1.68){
    const glow=clamp((s.life-1.68)/.12,0,1);
-   const x=s.originX,y=s.originY;
+   const [x,y]=paintedLaunchPoint(s)||[s.originX,s.originY];
    const electric=s.kind==='lightning';
    ctx.save();ctx.globalAlpha=glow*.9;
    ctx.strokeStyle=electric?'#8eeaff':'#ffca79';
@@ -5113,11 +5124,13 @@ function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(ru
   const length=Math.hypot(dx,dy)||1;
   const ux=dx/length,uy=dy/length,px=-uy,py=ux;
   ctx.save();ctx.lineCap='square';ctx.lineJoin='miter';
-  // Hero arrows are simulated from behind the hero (496,390). Draw them leaving
-  // the painted bow (628,333) and blend onto the real path over 0.16s. Visual only.
-  if(s.kind==='arrow'&&s.originX<560){
+  // Shots are simulated from fixed origins (hero 496,390; ballista 240,360;
+  // stormcoil 760,360). Draw them leaving the painted bow, ballista bolt tip and
+  // crystal, blending onto the real path over 0.16s. Visual only.
+  const launch=paintedLaunchPoint(s);
+  if(launch){
    const blend=clamp(1-(1.8-s.life)/.16,0,1);
-   if(blend>0)ctx.translate((628-s.originX)*blend,(333-s.originY)*blend);
+   if(blend>0)ctx.translate((launch[0]-s.originX)*blend,(launch[1]-s.originY)*blend);
   }
   if(s.kind==='lightning'){
    // A broken electric path is distinct from the straight physical bolts.
@@ -5993,7 +6006,7 @@ function renderPanel(){
   html+=renderPortableBackupPanel();
   html+=renderSiegeHistory();
   html+=siegeGuardSettings();
-  html+=`<div class="setting-row"><span>Download a JSON backup of permanent progression</span><button class="wide-btn" data-action="export">EXPORT SAVE</button></div><div class="setting-row"><span>Restore a saved backup from your device (up to Tier XXX)</span><input id="importFile" aria-label="Import save backup" type="file" accept="application/json,.json"></div>${hasImportRecovery()?'<div class="setting-row"><span>Made an import by mistake? Your previous save is safely available.</span><button class="wide-btn" data-action="undoImport">UNDO LAST IMPORT</button></div>':''}<div class="setting-row"><span>Current combat: ${run.phase} · Autosaved on upgrades and wave clears</span><button class="wide-btn" data-action="save">SAVE NOW</button></div>${renderVisualSettings()}<div class="setting-row"><span>Save or share a clean 960×540 PNG of the current battlefield art, including terrain, flags, creatures and projectiles. The HUD is not included; the image is never uploaded automatically.</span><button class="wide-btn" data-action="battleSnapshot">SHARE BATTLEFIELD PNG</button></div><div class="setting-row"><span>Compare the same live battlefield twice in one PNG: original artwork on the left, tactical LENS on the right. Your current visual setting is restored after capture.</span><button class="wide-btn" data-action="battleCompare">COMPARE LENS PNG</button></div><div class="setting-row"><span>Optional iPhone Device Check: track canvas paints, animation callbacks and frame gaps on this device. No upload or saved telemetry.</span><button class="wide-btn" data-action="deviceCheck">${deviceCheckEnabled?'STOP DEVICE CHECK':'START DEVICE CHECK'}</button></div><p class="lead">Alpha 0.14.5 · Transactional Save Recovery · Free to play · No purchases or subscriptions.</p>`;
+  html+=`<div class="setting-row"><span>Download a JSON backup of permanent progression</span><button class="wide-btn" data-action="export">EXPORT SAVE</button></div><div class="setting-row"><span>Restore a saved backup from your device (up to Tier XXX)</span><input id="importFile" aria-label="Import save backup" type="file" accept="application/json,.json"></div>${hasImportRecovery()?'<div class="setting-row"><span>Made an import by mistake? Your previous save is safely available.</span><button class="wide-btn" data-action="undoImport">UNDO LAST IMPORT</button></div>':''}<div class="setting-row"><span>Current combat: ${run.phase} · Autosaved on upgrades and wave clears</span><button class="wide-btn" data-action="save">SAVE NOW</button></div>${renderVisualSettings()}<div class="setting-row"><span>Save or share a clean 960×540 PNG of the current battlefield art, including terrain, flags, creatures and projectiles. The HUD is not included; the image is never uploaded automatically.</span><button class="wide-btn" data-action="battleSnapshot">SHARE BATTLEFIELD PNG</button></div><div class="setting-row"><span>Compare the same live battlefield twice in one PNG: original artwork on the left, tactical LENS on the right. Your current visual setting is restored after capture.</span><button class="wide-btn" data-action="battleCompare">COMPARE LENS PNG</button></div><div class="setting-row"><span>Optional iPhone Device Check: track canvas paints, animation callbacks and frame gaps on this device. No upload or saved telemetry.</span><button class="wide-btn" data-action="deviceCheck">${deviceCheckEnabled?'STOP DEVICE CHECK':'START DEVICE CHECK'}</button></div><p class="lead">Primal Knight – Onslaught · Free to play · No purchases or subscriptions.</p>`;
  }
  // Keep the Sigil Ledger expanded while permanent ranks are purchased.
  // UI-only preference: no new save schema or persistent field.

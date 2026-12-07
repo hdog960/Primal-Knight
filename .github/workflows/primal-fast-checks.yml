@@ -24,6 +24,7 @@ jobs:
         run: |
           node tests/cache-version-contract.js
           node tests/home-screen-update.js
+          node tests/offline-platform.js
           node tests/smoke.js
           node tests/battle-tier-keyboard.js
           node tests/save-live-continuity.js

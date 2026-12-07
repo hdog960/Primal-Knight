@@ -3751,3 +3751,23 @@
 .hall-doctrine-choice.hall-doctrine-storm .hall-doctrine-etching { background-image:url('assets/abilities/arcane.png'); }
 .hall-doctrine-choice.hall-doctrine-aegis .hall-doctrine-etching { background-image:url('assets/abilities/aegis.png'); }
 .hall-doctrine-choice.locked .hall-doctrine-etching { filter:grayscale(.85) brightness(.6); }
+
+/* 2026-12 phone polish (found in a full portrait audit) */
+@media (max-width:1050px) {
+  /* Lobby sections keep their natural height and the lobby scrolls; otherwise the
+     tier list is squeezed and Siege Guard is drawn on top of it. */
+  #tierLobby > * { flex:0 0 auto; }
+}
+@media (max-width:700px) {
+  /* Header ✦ ornaments sat on the first letter of every hub title and on the close button. */
+  .panel-head::before, .panel-head::after { display:none; }
+  /* Hero Hall bonus row wraps instead of running off the right edge. */
+  .hall-bonus-line { flex-wrap:wrap; white-space:normal; overflow:visible; row-gap:4px; }
+}
+/* Hubs without a currency (Settings) rendered an empty badge pill. */
+.section-intro strong:empty { display:none; }
+@media (orientation:landscape) and (min-height:461px) and (max-width:1050px) {
+  /* Tablet/small-desktop landscape: keep tags off the canvas skill bar too. */
+  #battlefield .hero-tag { left:8px; right:auto; bottom:8px; }
+  #battlefield .doctrine-hud { left:8px; right:auto; bottom:46px; }
+}
