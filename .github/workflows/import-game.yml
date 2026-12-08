@@ -25,21 +25,30 @@ jobs:
           test -f game.js
           test -f assets/battlefield.png
           test -f assets/hero.png
-          test -f assets/goblin.png
-          test -f assets/guardian.svg
-          test -f assets/raider.svg
-          test -f assets/shaman.svg
-          test -f assets/siegebeast.svg
-          test -f assets/warlord.svg
-          test -f assets/thornweaver.svg
-          test -f assets/riftstalker.svg
-          test -f assets/warlord_iron.svg
-          test -f assets/warlord_ember.svg
-          test -f assets/warlord_rift.svg
+          test -f audio.js
+          test -f assets/units/goblin.png
+          test -f assets/units/skeleton.png
+          test -f assets/units/warg.png
+          test -f assets/units/imp.png
+          test -f assets/units/ogre.png
+          test -f assets/units/guardian.png
+          test -f assets/units/raider.png
+          test -f assets/units/shaman.png
+          test -f assets/units/siegebeast.png
+          test -f assets/units/warlord.png
+          test -f assets/units/warlord_iron.png
+          test -f assets/units/warlord_ember.png
+          test -f assets/units/warlord_rift.png
+          test -f assets/units/frostbinder.png
+          test -f assets/units/sapper.png
+          test -f assets/units/banneret.png
+          test -f assets/units/thornweaver.png
+          test -f assets/units/riftstalker.png
 
       - name: Validate JavaScript and gameplay
         run: |
           node --check game.js
+          node --check audio.js
           node tests/cache-version-contract.js
           node tests/smoke.js
           node tests/balance.js
