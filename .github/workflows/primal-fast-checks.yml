@@ -26,7 +26,7 @@ jobs:
           node tests/home-screen-update.js
           node tests/offline-platform.js
           node tests/royal-workshop.js
-          node tests/checkpoints-every-25.js
+          node tests/checkpoints-every-500.js
           node tests/smoke.js
           node tests/battle-tier-keyboard.js
           node tests/save-live-continuity.js
