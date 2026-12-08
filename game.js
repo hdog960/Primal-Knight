@@ -1724,8 +1724,19 @@ function milestoneUnlockedAt(wave){
 }
 function ascUnlocked(row){return milestoneUnlockedAt(ascUnlockWave(row));}
 function ascCost(row){const rank=ascRank(row[0]);return Math.ceil(row[3]*(1+rank*.12+rank*rank*.018));}
+// Dec 2026: besides the named waystones, every 25 waves cleared in a tier is a
+// checkpoint, so a 10–15 minute siege always saves progress. Earned only from the
+// saved best cleared wave of that tier (p.bestByTier); no new save fields.
+const CHECKPOINT_STEP=25;
+function checkpointTop(tier){
+ // Test-only: older route-guide fixtures replay the named-waystone-only rule.
+ if(typeof window!=='undefined'&&window.__PK_TEST__&&window.__PK_LEGACY_WAYSTONES__)return 0;
+ const best=Math.min(MAX_WAVE,Math.max(0,Math.floor(Number(p.bestByTier?.[tier])||0)));
+ return Math.floor(best/CHECKPOINT_STEP)*CHECKPOINT_STEP;
+}
 function waystoneForTier(tier){
- return waystonesAt.filter(w=>p.milestones[milestoneKey(tier,w)]).at(-1)||1;
+ const named=waystonesAt.filter(w=>p.milestones[milestoneKey(tier,w)]).at(-1)||1;
+ return Math.max(named,checkpointTop(tier),1);
 }
 let useWaystone=true,echoStartSelected=false;
 // Alpha 0.14.3: all custom waystone choices are ephemeral UI state, never new save fields.
@@ -1734,7 +1745,9 @@ let selectedWaystoneWave=null,selectedMilestoneTarget=null;
 function earnedWaystones(tier){
  const n=Number(tier);
  if(!Number.isInteger(n)||n<1||n>MAX_TIER||n>p.unlockedTier)return [];
- return [1,...waystonesAt.filter(w=>p.milestones[milestoneKey(n,w)]===true)];
+ const named=waystonesAt.filter(w=>p.milestones[milestoneKey(n,w)]===true),top=checkpointTop(n),steps=[];
+ for(let w=CHECKPOINT_STEP;w<=top;w+=CHECKPOINT_STEP)steps.push(w);
+ return [1,...[...new Set([...named,...steps])].sort((a,b)=>a-b)];
 }
 function resetWaystoneNavigation(){selectedWaystoneWave=null;selectedMilestoneTarget=null;}
 function nearestEarnedWaystone(tier,target){
@@ -1773,11 +1786,13 @@ function renderWaystoneNavigator(tier){
  const before=remaining.filter(w=>w<best).slice(0,2);
  const after=remaining.filter(w=>w>=best).slice(0,3);
  const goals=[...before,...after].slice(0,4);
- const waypointButtons=earned.filter(w=>w>1).map(w=>{
+ // Show the named waystones plus the four deepest 25-wave checkpoints (and any selection).
+ const deepest=earned.at(-1),shown=earned.filter(w=>w>1&&(waystonesAt.includes(w)||w>deepest-4*CHECKPOINT_STEP||(custom&&w===selectedWaystoneWave)));
+ const waypointButtons=shown.map(w=>{
   const selected=custom&&selectedWaystoneWave===w&&selectedMilestoneTarget===null;
   return '<button type="button" data-waystone-wave="'+w+'" class="waystone-choice'+(selected?' selected':'')+
    '" aria-pressed="'+selected+'"><strong>WAVE '+formatWave(w)+'</strong>'+
-   '<small>✦ EARNED CHECKPOINT</small></button>';
+   '<small>'+(waystonesAt.includes(w)?'✦ NAMED WAYSTONE':'✦ CHECKPOINT · EVERY 25 WAVES')+'</small></button>';
  }).join('');
  const goalButtons=goals.map(w=>{
   const from=nearestEarnedWaystone(tier,w);

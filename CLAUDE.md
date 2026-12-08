@@ -65,6 +65,9 @@ ships to players.
 - Passives are archetypes with trade-offs (`passiveArrowFactor`, `passiveWallFactor`, plus
   hunter crit/elite and conductor lightning/station-rate bonuses). The Tier XXX safety test
   in balance.js must stay red for an unprepared maxed build.
+- Checkpoints: every 25 waves cleared (`CHECKPOINT_STEP`, `checkpointTop()` from
+  `p.bestByTier`) plus the named `waystonesAt`; no save field. Route-guide fixture tests set
+  `window.__PK_LEGACY_WAYSTONES__` (named waystones only); checkpoints-every-25.js covers the rule.
 - Royal Workshop (`workshopData`, `ws()`): uncapped Gold sink, +0.75%/rank, ×1.09 price.
 - `tools/pacing-sim.js` plays the real engine with a greedy bot (`PK_PROGRESS=1` prints every
   siege; `PK_GAME=path` compares another build). Run at 1× speed only. Finding (Dec 2026): a

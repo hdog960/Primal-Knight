@@ -2,6 +2,9 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-08
+- **Checkpoint every 25 waves.** Every 25 waves you clear in a tier becomes a checkpoint, on top of the named waystones. Sieges start from your deepest one by default, so a 10–15 minute siege always saves progress. Skipped waves still give nothing (no free XP, loot or milestones). The Waystone Navigator shows the named waystones plus your four deepest checkpoints. Existing saves get their checkpoints right away from their best waves.
+
 ## 2026-12-07 (balance pass 1)
 - **Tier gates climb gradually.** Unlocking the next tier now takes wave 20 at Tier I, rising through 25, 35, 40, 50, 60, 75 and 100 by Tier XVI, then 125 to 500 through Tier XXIX. No more sudden jump from wave 20 to wave 100 at Tier XVII. Tiers you've already unlocked stay unlocked.
 - **Real build choices.** Predator's Eye is now a crit sniper (+5% crit chance, +30% crit damage, +15% vs bosses and casters, −10% fortress HP). Storm Conductor is a controller (lightning and arcane +35% with chill, stations fire 20% faster, arrows −10%). Rampart Oath is a tank (+25% fortress HP, −20% wall damage, arrows −10%).

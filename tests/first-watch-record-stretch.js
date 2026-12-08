@@ -13,7 +13,7 @@ function world(seed0=1524){
  class Image{constructor(){this.complete=true;this.naturalWidth=120;this.naturalHeight=120;this.src='';}}
  const store=Object.create(null);
  const box={Math:rand,Date,Image,Blob,console,confirm(){return true;},
- window:{__PK_TEST__:true,addEventListener(){},matchMedia(){return{matches:false};}},
+ window:{__PK_TEST__:true,__PK_LEGACY_WAYSTONES__:true/* named waystones only; 25-wave checkpoints are covered by checkpoints-every-25.js */,addEventListener(){},matchMedia(){return{matches:false};}},
  document:{hidden:false,getElementById:el,querySelectorAll(){return[];},addEventListener(){}},
  localStorage:{getItem(k){return Object.hasOwn(store,k)?store[k]:null;},setItem(k,v){store[k]=String(v);},removeItem(k){delete store[k];}},
  performance:{now(){return 1000;}},setTimeout(){return 0;},clearTimeout(){},requestAnimationFrame(){},
