@@ -13,7 +13,7 @@ function world(seed0=1522,source){
  class Image{constructor(){this.complete=true;this.naturalWidth=120;this.naturalHeight=120;this.src='';}}
  const store=Object.assign(Object.create(null),source||{});
  const box={Math:rand,Date,Image,Blob,console,confirm(){return true;},
-  window:{__PK_TEST__:true,addEventListener(){},matchMedia(){return{matches:false};}},
+  window:{__PK_TEST__:true,__PK_LEGACY_GATES__:true/* replays the pre-Dec-2026 tier gates; pacing is covered by smoke.js */,addEventListener(){},matchMedia(){return{matches:false};}},
   document:{hidden:false,getElementById:el,querySelectorAll(){return[];},addEventListener(){}},
   localStorage:{getItem(k){return Object.hasOwn(store,k)?store[k]:null;},setItem(k,v){store[k]=String(v);},removeItem(k){delete store[k];}},
   performance:{now(){return 1000;}},setTimeout(){return 0;},clearTimeout(){},requestAnimationFrame(){},

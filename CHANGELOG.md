@@ -3,6 +3,7 @@
 Newest first. One or two lines per release, written for players.
 
 ## 2026-12-08
+- **Longer road between tiers.** Unlocking the next tier now takes wave 100 at Tier I, then 150, 200, 250, 300, 350, 400 and 450, and wave 500 from Tier IX onward. A tier opens the moment you clear its gate wave. Tiers you've already unlocked stay unlocked.
 - **Checkpoint every 25 waves.** Every 25 waves you clear in a tier becomes a checkpoint, on top of the named waystones. Sieges start from your deepest one by default, so a 10–15 minute siege always saves progress. Skipped waves still give nothing (no free XP, loot or milestones). The Waystone Navigator shows the named waystones plus your four deepest checkpoints. Existing saves get their checkpoints right away from their best waves.
 
 ## 2026-12-07 (balance pass 1)

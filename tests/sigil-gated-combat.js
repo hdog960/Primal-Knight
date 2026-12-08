@@ -54,6 +54,8 @@ function grantAssumedMilestones(h,s){
   if(s.returnVisits&&tier>=17&&tier<s.tier){
    for(const w of h.tierMilestones(tier).filter(w=>w<=250))award(tier,w);
   }
+  // Dec 2026: gates may sit between milestones (e.g. wave 200); clearing the gate wave is what unlocks.
+  if(tier<s.tier){p.bestByTier[tier]=Math.max(Number(p.bestByTier[tier])||0,limit);h.reconcileTierGates();}
  }
  assert.equal(p.unlockedTier,s.tier,'Assumed milestone-gated path unlocks precisely the checkpoint tier');
  assert.equal(p.sigils,awards,'Every Sigil in budget came from original milestone reward functions');

@@ -57,12 +57,15 @@ for(let w=1;w<=20;w++){
  assert.equal(hooks.run().phase,'intermission','Wave advances automatically rather than waiting for a button');
  hooks.beginWave();
 }
-assert.equal(hooks.p().unlockedTier,2,'Tier II unlocked by Tier I wave 20');
+assert.equal(hooks.p().unlockedTier,1,'Dec 2026: Tier I wave 20 is a milestone, not the Tier II gate (wave 100)');
 assert(hooks.p().milestones['1:5']&&hooks.p().milestones['1:10']&&hooks.p().milestones['1:15']&&hooks.p().milestones['1:20']);
 assert.equal(hooks.p().legacyUnlocked,true);
 assert(hooks.p().sigils>0,'Special currency is awarded');
 assert.equal(hooks.p().bestByTier[1],20);
-const sigils=hooks.p().sigils;hooks.renderTierLobby();assert(el('tierGrid').innerHTML.includes('BEST 20 / 10,000'));
+for(let w=21;w<=100;w++){hooks.completeWave();hooks.beginWave();}
+assert.equal(hooks.p().bestByTier[1],100);
+assert.equal(hooks.p().unlockedTier,2,'Tier II unlocked by clearing Tier I wave 100');
+const sigils=hooks.p().sigils;hooks.renderTierLobby();assert(el('tierGrid').innerHTML.includes('BEST 100 / 10,000'));
 // Replaying never duplicates a previously claimed tier milestone.
 hooks.retreatFromSiege();hooks.enterSiege();for(let w=1;w<=20;w++){hooks.completeWave();hooks.beginWave();}
 assert.equal(hooks.p().sigils,sigils,'Milestone currencies only pay once');
@@ -469,22 +472,25 @@ assert(el('milestoneList').innerHTML.includes('The First and Last Gate'),'Origin
 assert(el('milestoneList').innerHTML.includes('THE FIRST WATCH'),'First Watch remains accessible on the new tier selection screen');
 
 
-// Dec 2026: tier gates climb gradually (no jump from 20 to 100 at Tier XVII).
-for(const [tier,wave] of [[1,20],[2,25],[4,35],[8,50],[13,75],[16,100],[17,100],[18,125],[20,150],[21,150],[22,225],[25,250],[26,375],[29,500],[30,null]])
- assert.equal(hooks.tierAdvanceWave(tier),wave,'Tier '+tier+' requires a deliberately paced frontier milestone');
-assert.equal(hooks.tierMilestone(17,100).unlockNext,18,'Tier XVII 100th-wave win opens Tier XVIII');
-assert.equal(hooks.tierMilestone(21,150).unlockNext,22,'Tier XXI 150th-wave win opens Tier XXII');
-assert.equal(hooks.tierMilestone(25,250).unlockNext,26,'Tier XXV first Crest unlocks Tier XXVI');
+// Dec 2026 (owner's schedule): Tier II at wave 100, +50 per tier to 500, then 500 for every tier.
+for(const [tier,wave] of [[1,100],[2,150],[3,200],[4,250],[5,300],[6,350],[7,400],[8,450],[9,500],[16,500],[17,500],[25,500],[29,500],[30,null]])
+ assert.equal(hooks.tierAdvanceWave(tier),wave,'Tier '+tier+' gate follows the 100→500 schedule');
+assert.equal(hooks.tierMilestone(1,100).unlockNext,2,'Tier I wave 100 milestone shows the Tier II unlock');
 assert.equal(hooks.tierMilestone(29,500).unlockNext,30,'Tier XXIX wave 500 opens the final tier');
-p09.unlockedTier=17;
-assert(!p09.milestones['17:100'],'Tier XVII century reward initially unclaimed');
-hooks.rewardMilestone(17,100);
-assert.equal(p09.unlockedTier,18,'Outer Tier XVII does not unlock its next region until wave 100');
+assert.equal(hooks.tierMilestone(17,100).unlockNext,undefined,'Tier XVII wave 100 no longer opens Tier XVIII');
 p09.unlockedTier=25;
-hooks.rewardMilestone(25,20);
-assert.equal(p09.unlockedTier,25,'Tier XXV wave 20 rewards the player but does not prematurely unlock the next tier');
 hooks.rewardMilestone(25,250);
-assert.equal(p09.unlockedTier,26,'Tier XXV wave 250 unlocks Tier XXVI and a Dominion Crest');
+assert.equal(p09.unlockedTier,25,'Tier XXV wave 250 rewards the player but does not unlock Tier XXVI');
+// Gates at non-milestone waves (200, 300, 350, 450) unlock directly from the cleared best wave.
+p09.unlockedTier=3;p09.bestByTier={...p09.bestByTier,3:199};
+assert.equal(hooks.reconcileTierGates(),0,'Wave 199 is not enough for Tier IV');
+p09.bestByTier[3]=200;
+assert.equal(hooks.reconcileTierGates(),4,'Clearing Tier III wave 200 opens Tier IV');
+p09.bestByTier[4]=260;p09.bestByTier[5]=300;
+assert.equal(hooks.reconcileTierGates(),6,'Chained cleared gates open each next tier in turn');
+assert.equal(p09.unlockedTier,6);
+p09.bestByTier={};p09.unlockedTier=12;hooks.reconcileTierGates();
+assert.equal(p09.unlockedTier,12,'Already unlocked tiers are never taken away');
 p09.unlockedTier=30;
 assert(hooks.outerDepthPressure(16,10000)===1,'Earlier sixteen tiers keep their existing difficulty');
 assert(hooks.outerDepthPressure(30,10000)>=50,'Final tier gains meaningful deep-wave pressure');

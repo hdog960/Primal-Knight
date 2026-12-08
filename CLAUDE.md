@@ -56,8 +56,9 @@ ships to players.
 
 ## Balance notes
 
-- Tier gates: `tierAdvanceWaves` in game.js (every value must be a milestone wave for that
-  tier). `tierMilestone()` adds `unlockNext` to whichever milestone matches the gate.
+- Tier gates: `tierAdvanceWaves` in game.js (Tier I 100, +50 per tier to 500, then 500).
+  `reconcileTierGates()` unlocks straight from `p.bestByTier` (on load and after each wave),
+  so a gate need not be a milestone wave; `tierMilestone()` still tags `unlockNext` when one is.
   Saves written before Dec 2026 (no `workshop` field, see `legacyGateSave`) keep the old
   "Tier XVI wave 20 → Tier XVII" rule.
 - Older First Watch scenario tests set `window.__PK_LEGACY_GATES__` to replay the old gate
