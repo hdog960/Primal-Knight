@@ -93,7 +93,7 @@ run.enemies=[{type:'warlord',isBoss:true,bossStyle:'rift',bossPhase:2,dead:false
 const preCombat=JSON.stringify(run.enemies);
 paint.events=[];h.draw();
 const stageMark=paint.events.findIndex(p=>p.kind==='rect'&&p.x===18&&p.w===3);
-const bossSprite=paint.events.findIndex(p=>p.kind==='image'&&p.src.endsWith('warlord_rift.svg'));
+const bossSprite=paint.events.findIndex(p=>p.kind==='image'&&p.src.includes('units/warlord_rift.png'));
 const foreground=paint.events.findIndex(p=>p.kind==='image'&&p.src.endsWith('foreground.png'));
 assert(stageMark>=0&&bossSprite>stageMark&&foreground>bossSprite,
  'Real canvas places the stage behind enemies and the original foreground');

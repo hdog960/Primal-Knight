@@ -9,7 +9,7 @@ const platform = fs.readFileSync('platform.js', 'utf8');
 const game = fs.readFileSync('game.js', 'utf8');
 
 // Load order: platform bridge before the game; worker registered by the page.
-assert(/<script src="platform\.js"><\/script><script src="game\.js\?v=/.test(html), 'platform.js loads right before game.js');
+assert(/<script src="platform\.js"><\/script><script src="audio\.js\?v=[^"]+"><\/script><script src="game\.js\?v=/.test(html), 'platform.js and audio.js load right before game.js');
 assert(html.includes("navigator.serviceWorker.register('sw.js')"), 'page registers the offline worker');
 
 // The worker must never stand between the updater and the live site.

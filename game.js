@@ -379,7 +379,24 @@ function undoProgressImport(){
  return true;
 }
 
-let ctx=$('game').getContext('2d'),c=$('game'),background=new Image();background.src='assets/battlefield.png';const foreground=new Image();foreground.src='assets/foreground.png';let sprites={};for(const type of ['hero','goblin','skeleton','warg','imp','ogre','guardian','raider','shaman','siegebeast','warlord','warlord_iron','warlord_ember','warlord_rift','frostbinder','sapper','banneret','thornweaver','riftstalker']){const i=new Image();i.src='assets/'+type+(['guardian','raider','shaman','siegebeast','warlord','warlord_iron','warlord_ember','warlord_rift','frostbinder','sapper','banneret','thornweaver','riftstalker'].includes(type)?'.svg':'.png');sprites[type]=i;}
+let ctx=$('game').getContext('2d'),c=$('game'),background=new Image();background.src='assets/battlefield.png';const foreground=new Image();foreground.src='assets/foreground.png';let sprites={};// Enemy art: painted 7-frame strips in assets/units (frames 0-5 walk toward the wall, frame 6 is the action pose).
+// Built by art/sprites/build.py. Types not yet in UNIT_STRIPS keep their single legacy image.
+const UNIT_WALK_FRAMES=6,UNIT_STRIP_FRAMES=7,UNIT_ART_VERSION='1';// bump when build.py output changes (sw.js caches art)
+const UNIT_STRIPS=new Set(['goblin','skeleton','warg','imp','ogre','guardian','raider','shaman','siegebeast','warlord','warlord_iron','warlord_ember','warlord_rift','frostbinder','sapper','banneret','thornweaver','riftstalker']);
+for(const type of ['hero','goblin','skeleton','warg','imp','ogre','guardian','raider','shaman','siegebeast','warlord','warlord_iron','warlord_ember','warlord_rift','frostbinder','sapper','banneret','thornweaver','riftstalker']){const i=new Image();if(UNIT_STRIPS.has(type)){i.src='assets/units/'+type+'.png?v='+UNIT_ART_VERSION;i.pkFrames=UNIT_STRIP_FRAMES;}else i.src='assets/'+type+'.png';sprites[type]=i;}
+// Per-type size on the field. Bosses and the ogre are painted at 1.5x resolution, so their factor is smaller.
+function unitScale(type){return type==='siegebeast'?1.52:type==='warlord'?1.37:type==='ogre'?2.3:type==='guardian'||type==='banneret'?1.18:1;}
+// Sound hooks (audio.js). A no-op in tests and before the first tap.
+function sfx(name,o){try{if(typeof window!=='undefined'&&window.PKAudio)window.PKAudio.sfx(name,o);}catch(e){}}
+function sfxPan(x){return Math.max(-.8,Math.min(.8,((Number(x)||480)-480)/480));}
+function spriteFrameWidth(im){return im.naturalWidth/(im.pkFrames||1);}
+function unitCasting(e){return e.type==='shaman'?e.ritualClock>0&&e.ritualClock<=1.2:e.type==='frostbinder'?e.frostWindup>0:e.type==='thornweaver'?e.thornWindup>0:false;}
+function unitActionPose(e){return unitCasting(e)||e.type==='raider'&&e.dashTime>0||e.type==='siegebeast'&&e.crushWindup>0||e.type==='warlord'&&(e.bossFuryWindup>0||e.bossBlinkWindup>0)||e.type==='sapper'&&e.fuseTime>0||e.type==='banneret'&&e.bannerGlow>0;}
+// Visual only: which strip frame an enemy shows. Walk cadence follows the existing wobble clock (2/s).
+function unitFrame(e,im){if(!im||(im.pkFrames||1)<2||reduceMotion||run.phase!=='fighting')return 0;if(unitActionPose(e))return UNIT_WALK_FRAMES;
+ const heavy=e.type==='ogre'||e.type==='siegebeast'||e.type==='warlord',caster=['shaman','frostbinder','thornweaver'].includes(e.type);
+ const cadence=heavy?1.6:caster?2.2:e.type==='warg'||e.type==='raider'?3.8:3.1,ph=e.wobble*cadence/(Math.PI*2);
+ return Math.floor((ph-Math.floor(ph))*UNIT_WALK_FRAMES)%UNIT_WALK_FRAMES;}
 let run={wave:1,tier:1,health:0,maxHealth:0,phase:'ready',enemies:[],shots:[],particles:[],floats:[],spawned:0,total:0,kills:0,breaches:0,spawnClock:0,shotClock:0,stationClock:0,time:0,speed:1,freeze:0,heroChill:0,rewardTimer:0,shakes:0,flashes:0,encounter:null,reinforcementPhase:false,bossCounters:0};let tab='battle',storedSpeed=1,pausedForPanel=false,saveClock=0,toastTimer=0,lastSiegeReport=p.siegeHistory[0]||null;
 // The first Hero Combat Depth layer: one active, automatically casting doctrine.
 // Disciplines are earned at low hero levels, not via additional paid currencies.
@@ -660,7 +677,7 @@ function castCombatDoctrine(){
   const power=damage()*(.53+Math.min(.12,skill('aim')*.018));
   for(let i=0;i<count;i++)shoot(targets[i%targets.length],power,'arrow',478+(i%2)*28,385);
   effect(490,374,'#ffd18d',9);
-  float(490,335,'HUNTER’S VOLLEY','#ffdfa2');
+  float(490,335,'HUNTER’S VOLLEY','#ffdfa2');sfx('volley');
  }else if(discipline.id==='storm'){
   const power=damage()*(.42+Math.min(.10,skill('spark')*.014)+Math.min(.10,socketValue('storm')*2.5));
   for(const enemy of targets.slice(0,3)){
@@ -668,7 +685,7 @@ function castCombatDoctrine(){
    if(!enemy.dead)enemy.slow=Math.max(enemy.slow||0,.85+Math.min(.45,skill('hail')*.1));
    effect(enemy.x,enemy.y-6,'#90eaff',7);
   }
-  float(480,337,'ARCANE CHAIN','#a0edff');
+  float(480,337,'ARCANE CHAIN','#a0edff');sfx('arcane');
  }else{
   const frontline=targets.filter(e=>e.y>=245).slice(0,3);
   if(run.health>=run.maxHealth-1&&!frontline.length)return false;
@@ -681,7 +698,7 @@ function castCombatDoctrine(){
    effect(enemy.x,enemy.y,'#b9eccb',5);
   }
   effect(490,389,'#b9e6c7',11);
-  float(485,355,'AEGIS PULSE · +'+formatWave(healed),'#bcebd3');
+  float(485,355,'AEGIS PULSE · +'+formatWave(healed),'#bcebd3');sfx('aegis');
  }
  run.doctrineCasts=(run.doctrineCasts||0)+1;
  message(discipline.name+' · AUTO-CAST');
@@ -788,12 +805,19 @@ function dominionBonus(key){
  }
  return total;
 }
+// Dec 2026 deep-wave retune. Extra enemy pressure toward wave 10,000 in every tier, so the
+// build that clears a tier's final wave grows steadily with the tier: about 19% of the way from
+// a midgame build to a fully maxed one at Tier I, 56% at Tier XVI and 92% (with earned crests)
+// at Tier XXX (was 6%, 28% and 84%). Fitted with the real engine (tools/frontier-sweep.js), then smoothed. It scales
+// with the square of wave depth, so tier gates (waves 100-500) are effectively unchanged.
+const deepWavePressure=[8,6.5,5.8,5.3,5,5.2,5.8,6.3,6.5,7.2,8.5,9,10.5,12,12,13,6,5.5,4,2.8,2.8,2.6,2.2,2.3,1.8,1.85,1.9,2,1.7,1.6];
 function outerDepthPressure(tier,wave){
- const t=Math.max(1,Number(tier)||1);
- if(t<=16)return 1;
- const tierProgress=Math.min(1,(t-16)/14);
+ const t=Math.max(1,Math.min(MAX_TIER,Number(tier)||1));
  const waveProgress=Math.max(0,Math.min(1,(wave-100)/9900));
- return 1+64*Math.pow(tierProgress,1.65)*Math.pow(waveProgress,2);
+ const deep=1+((deepWavePressure[t-1]||1)-1)*waveProgress*waveProgress;
+ if(t<=16)return deep;
+ const tierProgress=Math.min(1,(t-16)/14);
+ return (1+64*Math.pow(tierProgress,1.65)*Math.pow(waveProgress,2))*deep;
 }
 function dominionSeals(){
  return dominionTrials.reduce((sum,trial)=>sum+Math.min(4,Math.max(0,Number(p.dominionCrests?.[trial.tier])||0)),0);
@@ -3345,7 +3369,7 @@ function initRun(){run.wave=1;run.tier=chosenTier;run.maxHealth=maxWall();run.he
  run.wavePressureStart=null;run.wavePressureSamples=[];
  run.explorationEnabled=false;run.discoveryCurrent=null;run.discoveryWardenKilled=false;run.echoCurrent=null;run.echoDefeatedMask=0;run.cartographerStages=0;run.cartographerBroken=false;run.cartographerCurrent=null;run.totalSpecialistBreaks=0;run.totalBreaches=0;run.bossVictories=0;run.bossEscapes=0;run.bossesKilledThisWave=0;run.sapperBlasts=0;run.doctrineClock=3.5;run.doctrineCasts=0;run.doctrineHeldSeconds=0;run.doctrineHoldEvents=0;run.doctrineHolding=false;run.doctrineCastReasons={};
 }
-function beginWave(){deathEchoes.length=0;if(run.phase==='fighting'||run.phase==='fallen'||run.phase==='completed'||run.wave>MAX_WAVE)return;run.maxHealth=maxWall();run.health=clamp(run.health,0,run.maxHealth);run.phase='fighting';run.spawned=0;run.kills=0;run.breaches=0;run.enemies=[];run.shots=[];run.spawnClock=.35;run.heroChill=0;run.encounter=encounterDirector(run.wave,run.tier);run.discoveryCurrent=activeLostSignal(run.tier,run.wave);run.discoveryWardenKilled=false;if(run.wave===1001){run.cartographerStages=0;run.cartographerBroken=false;}run.cartographerCurrent=activeCartographerOath(run.tier,run.wave);run.echoCurrent=activeEchoReturn(run.tier,run.wave);run.echoDefeatedMask=0;run.bossesKilledThisWave=0;run.total=Math.min(run.encounter.kind==='chapterBoss'?22:24,waveEnemyCount(run.wave));run.reinforcementPhase=false;run.bossCounters=0;run.doctrineHolding=false;startWavePressure();message((run.echoCurrent?'✦ ECHO RETURN · MEMORY ANCHOR + REVENANT COURIER':run.cartographerCurrent?'✦ CARTOGRAPHER OATH · STAGE '+run.cartographerCurrent.step+' / 3':run.discoveryCurrent?'✦ '+run.discoveryCurrent.name+' · '+run.discoveryCurrent.guardian.name:hasNativeVanguard(run.encounter)?territoryVanguard(run.tier).name+' · '+nativeMarchOrder(run.tier).name:run.encounter.label)+' · '+run.encounter.faction.toUpperCase());refreshHUD();}
+function beginWave(){deathEchoes.length=0;if(run.phase==='fighting'||run.phase==='fallen'||run.phase==='completed'||run.wave>MAX_WAVE)return;run.maxHealth=maxWall();run.health=clamp(run.health,0,run.maxHealth);run.phase='fighting';sfx('waveStart');run.spawned=0;run.kills=0;run.breaches=0;run.enemies=[];run.shots=[];run.spawnClock=.35;run.heroChill=0;run.encounter=encounterDirector(run.wave,run.tier);run.discoveryCurrent=activeLostSignal(run.tier,run.wave);run.discoveryWardenKilled=false;if(run.wave===1001){run.cartographerStages=0;run.cartographerBroken=false;}run.cartographerCurrent=activeCartographerOath(run.tier,run.wave);run.echoCurrent=activeEchoReturn(run.tier,run.wave);run.echoDefeatedMask=0;run.bossesKilledThisWave=0;run.total=Math.min(run.encounter.kind==='chapterBoss'?22:24,waveEnemyCount(run.wave));run.reinforcementPhase=false;run.bossCounters=0;run.doctrineHolding=false;startWavePressure();message((run.echoCurrent?'✦ ECHO RETURN · MEMORY ANCHOR + REVENANT COURIER':run.cartographerCurrent?'✦ CARTOGRAPHER OATH · STAGE '+run.cartographerCurrent.step+' / 3':run.discoveryCurrent?'✦ '+run.discoveryCurrent.name+' · '+run.discoveryCurrent.guardian.name:hasNativeVanguard(run.encounter)?territoryVanguard(run.tier).name+' · '+nativeMarchOrder(run.tier).name:run.encounter.label)+' · '+run.encounter.faction.toUpperCase());refreshHUD();}
 function spawnEnemy(){
  const encounter=run.encounter&&run.encounter.wave===run.wave?run.encounter:encounterDirector(run.wave,run.tier);
  const isBoss=!!encounter.bossType&&run.wave%5===0&&!run.reinforcementPhase&&run.spawned===run.total-1;
@@ -3380,7 +3404,7 @@ function spawnEnemy(){
   golden:encounter.kind==='treasure'||Math.random()<.02+station('midas')*.012,
   dead:false,valued:isBoss?65:relicGuardian?25:type==='guardian'?17:type==='shaman'||type==='frostbinder'?16:type==='banneret'||type==='thornweaver'?17:type==='riftstalker'?16:type==='sapper'?14:type==='raider'?13:Math.round(type==='warg'?12:10)};
  e.max=e.hp;
- run.enemies.push(e);if(relicGuardian)float(e.x,e.y-22,'RELIC WARDEN','#ffe4a3');if(discoveryWarden)float(e.x,e.y-25,discoveryProfile.name,discoveryProfile.color);if(echoProfile)float(e.x,e.y-25,echoProfile.name,echoProfile.color);
+ run.enemies.push(e);if(isBoss)sfx('bossHorn');if(relicGuardian)float(e.x,e.y-22,'RELIC WARDEN','#ffe4a3');if(discoveryWarden)float(e.x,e.y-25,discoveryProfile.name,discoveryProfile.color);if(echoProfile)float(e.x,e.y-25,echoProfile.name,echoProfile.color);
 }
 function effect(x,y,color,count=8){const available=Math.max(0,140-run.particles.length);for(let i=0;i<Math.min(count,available);i++)run.particles.push({x,y,vx:rnd(-70,70),vy:rnd(-78,35),life:rnd(.25,.7),max:.7,color,size:rnd(2,5)});}
 function float(x,y,text,color='#ffe9b2'){if(run.floats.length>=28)run.floats.shift();run.floats.push({x,y,text,color,life:1.25});}
@@ -3441,9 +3465,9 @@ function hurt(e,raw,kind='arrow'){if(e.dead)return;let armorIgnored=Math.min(.9,
  if(kind==='arrow')dealt*=passiveArrowFactor();
  if(p.combatPassive==='conductor'&&(kind==='lightning'||kind==='arcane'))dealt*=1.35;
  if(p.combatPassive==='conductor'&&(kind==='lightning'||kind==='arcane')&&!e.dead)e.slow=Math.max(e.slow||0,.45);
- if(kind==='arrow'&&Math.random()<(.06+t('crit')*.002+(p.combatPassive==='hunter'?.05:0))){dealt*=(1.7+t('critDmg')*.025+skill('focus')*.2+(p.combatPassive==='hunter'?.3:0))*(1+dominionBonus('critical'));float(e.x,e.y-22,'CRIT '+Math.floor(dealt),'#ffe18a')}else if(Math.random()<.18)float(e.x,e.y-18,Math.floor(dealt),'#fff0d5');const hpBefore=Math.max(0,e.hp);e.hp-=dealt;
+ if(kind==='arrow'&&Math.random()<(.06+t('crit')*.002+(p.combatPassive==='hunter'?.05:0))){dealt*=(1.7+t('critDmg')*.025+skill('focus')*.2+(p.combatPassive==='hunter'?.3:0))*(1+dominionBonus('critical'));float(e.x,e.y-22,'CRIT '+Math.floor(dealt),'#ffe18a');sfx('crit',{pan:sfxPan(e.x)})}else if(Math.random()<.18)float(e.x,e.y-18,Math.floor(dealt),'#fff0d5');const hpBefore=Math.max(0,e.hp);e.hp-=dealt;
  run.directHitHpRemoved=(run.directHitHpRemoved||0)+Math.min(hpBefore,Math.max(0,dealt));
- e.buildup=.15;bossCounterplay(e,dealt);specialistCounterplay(e,dealt);
+ e.buildup=.15;sfx('hit',{pan:sfxPan(e.x)});bossCounterplay(e,dealt);specialistCounterplay(e,dealt);
  if(e.type==='warlord'&&e.bossPhase===1&&e.hp>0&&e.hp<=e.max*.55){
   e.bossPhase=2;e.speed*=1.14;
   if(e.bossStyle==='iron'){e.bossWardTimer=2.2;e.bossWardDamage=0;}
@@ -3479,10 +3503,10 @@ function queueDeathEcho(e){
  if(reduceMotion||!e||deathEchoes.length>=18)return;
  const key=e.type==='warlord'&&e.bossStyle?'warlord_'+e.bossStyle:e.type;
  const im=sprites[key];if(!im||!im.complete||!im.naturalWidth)return;
- const scale=clamp(.28+(e.y-105)/300*.83,.27,1.18)*(e.type==='siegebeast'?2.28:e.type==='warlord'?2.05:e.type==='ogre'?2.25:e.type==='guardian'||e.type==='banneret'?1.18:1);
- deathEchoes.push({x:e.x,y:e.y,image:im,w:im.naturalWidth*scale,h:im.naturalHeight*scale,age:0,duration:e.isBoss?.65:.38,heavy:e.isBoss||e.type==='ogre'||e.type==='siegebeast'});
+ const scale=clamp(.28+(e.y-105)/300*.83,.27,1.18)*unitScale(e.type);
+ deathEchoes.push({x:e.x,y:e.y,image:im,fw:spriteFrameWidth(im),w:spriteFrameWidth(im)*scale,h:im.naturalHeight*scale,age:0,duration:e.isBoss?.65:.38,heavy:e.isBoss||e.type==='ogre'||e.type==='siegebeast'});
 }
-function kill(e){queueDeathEcho(e);if(e.y>=365)run.lastLineKills=(run.lastLineKills||0)+1;e.dead=true;if(e.discoveryWarden)run.discoveryWardenKilled=true;if(e.echoRole)run.echoDefeatedMask|=(e.echoRole==='shield'?1:2);run.kills++;run.enemiesDefeated=(run.enemiesDefeated||0)+1;if(e.isBoss)run.bossesKilledThisWave=(run.bossesKilledThisWave||0)+1;effect(e.x,e.y,e.type==='skeleton'?'#e7ded0':'#caa673',14);let amount=Math.ceil(e.valued*(1+t('gold')*.028+skill('fortune')*.08+socketValue('fortune')*4+res('bounties')*.03+lr('goldenTouch')*.04)*(1+run.wave*.09)*(tierReward(run.tier))*(1+dominionBonus('gold'))*(1+oathRank('sovereignTribute')*.0125)*(1+ws('bounty')*.0075));if(e.golden){amount*=2;}else if(Math.random()<skill('midas')*.02+station('midas')*.013){amount*=3;float(e.x,e.y-35,'GOLDEN!', '#ffcd59')}p.gold+=amount;xpAdd(Math.ceil((isSiegeBoss(e)?70:8)*(1+run.wave*.055)*(tierReward(run.tier))));float(e.x,e.y-10,'+'+fmt(amount)+' GOLD','#f4c864');}
+function kill(e){queueDeathEcho(e);sfx(e.isBoss?'bossDown':'kill',{pan:sfxPan(e.x)});if(e.y>=365)run.lastLineKills=(run.lastLineKills||0)+1;e.dead=true;if(e.discoveryWarden)run.discoveryWardenKilled=true;if(e.echoRole)run.echoDefeatedMask|=(e.echoRole==='shield'?1:2);run.kills++;run.enemiesDefeated=(run.enemiesDefeated||0)+1;if(e.isBoss)run.bossesKilledThisWave=(run.bossesKilledThisWave||0)+1;effect(e.x,e.y,e.type==='skeleton'?'#e7ded0':'#caa673',14);let amount=Math.ceil(e.valued*(1+t('gold')*.028+skill('fortune')*.08+socketValue('fortune')*4+res('bounties')*.03+lr('goldenTouch')*.04)*(1+run.wave*.09)*(tierReward(run.tier))*(1+dominionBonus('gold'))*(1+oathRank('sovereignTribute')*.0125)*(1+ws('bounty')*.0075));if(e.golden){amount*=2;}else if(Math.random()<skill('midas')*.02+station('midas')*.013){amount*=3;float(e.x,e.y-35,'GOLDEN!', '#ffcd59')}p.gold+=amount;xpAdd(Math.ceil((isSiegeBoss(e)?70:8)*(1+run.wave*.055)*(tierReward(run.tier))));float(e.x,e.y-10,'+'+fmt(amount)+' GOLD','#f4c864');}
 function projectileCount(){return Math.min(12,1+Math.floor(t('multishot')/8)+Math.floor(ascRank('volley')/6));}
 // Seven history points in one fixed-size ring, allocated only at shot creation.
 function shoot(target,power=damage(),kind='arrow',originX=496,originY=390){
@@ -3491,6 +3515,7 @@ function shoot(target,power=damage(),kind='arrow',originX=496,originY=390){
   trail:new Float32Array(14),trailHead:0,trailCount:0});
  run.flashes=.13;
  run.projectilesFired=(run.projectilesFired||0)+1;
+ sfx(kind==='ballista'?'ballista':kind==='lightning'?'lightning':'shot',{pan:sfxPan(originX)});
 }
 function recordShotTrail(shot){
  const slot=(shot.trailHead+shot.trailCount)%7;
@@ -3716,9 +3741,9 @@ function tick(dt){
   if(e.isBoss&&['chapterBoss','commander'].includes(run.encounter?.kind)){
    run.bossEscapes=(run.bossEscapes||0)+1;
    notice('MAJOR BOSS BREACHED THE FORTRESS');
-  }let pressure=1+Math.min(2.4,run.breaches*(.015+.09*Math.min(1,run.wave/1000)));let attack=Math.ceil(pressure*(isSiegeBoss(e)?36:13)*(e.type==='siegebeast'?2.0*(e.crushSurge>0?1.18:1):e.type==='warlord'&&e.bossPhase===2?1.4:1)*(1+run.wave*.055)*(1+(run.tier-1)*.25)*(dominionTrial(run.tier)?.trait==='crushing'?1.22:1)*Math.sqrt(outerDepthPressure(run.tier,run.wave))*(1-Math.min(.5,sup('damage')*.007))*(1-Math.min(.35,t('resist')*.006+skill('ward')*.04))*(1-fortitudeBreachWard()));attack=Math.max(1,Math.ceil(attack*(p.combatPassive==='sentinel'?.8:1)));const hpBefore=run.health;run.health-=attack;run.shakes=.18;float(750,450,'BREACH '+run.breaches+' · -'+attack+' WALL','#ff7777');effect(e.x,424,'#ff7361',11);if(skill('thorns'))run.health+=Math.min(attack*.3,skill('thorns')*1);
+  }let pressure=1+Math.min(2.4,run.breaches*(.015+.09*Math.min(1,run.wave/1000)));let attack=Math.ceil(pressure*(isSiegeBoss(e)?36:13)*(e.type==='siegebeast'?2.0*(e.crushSurge>0?1.18:1):e.type==='warlord'&&e.bossPhase===2?1.4:1)*(1+run.wave*.055)*(1+(run.tier-1)*.25)*(dominionTrial(run.tier)?.trait==='crushing'?1.22:1)*Math.sqrt(outerDepthPressure(run.tier,run.wave))*(1-Math.min(.5,sup('damage')*.007))*(1-Math.min(.35,t('resist')*.006+skill('ward')*.04))*(1-fortitudeBreachWard()));attack=Math.max(1,Math.ceil(attack*(p.combatPassive==='sentinel'?.8:1)));const hpBefore=run.health;run.health-=attack;sfx('wallHit');run.shakes=.18;float(750,450,'BREACH '+run.breaches+' · -'+attack+' WALL','#ff7777');effect(e.x,424,'#ff7361',11);if(skill('thorns'))run.health+=Math.min(attack*.3,skill('thorns')*1);
   run.wallBreachDamage=(run.wallBreachDamage||0)+Math.max(0,Math.min(hpBefore,hpBefore-run.health));}}
- if(run.health<=0){run.health=0;run.phase='fallen';finishSiege('fallen');message('THE FORTRESS HAS FALLEN');notice('Tier '+roman(run.tier)+' · Wave '+run.wave+' • Permanent progress saved');save();showLobby('FORTRESS FALLEN · Tier '+roman(run.tier)+' · Reached Wave '+run.wave+' · Select a tier to fight again');refreshHUD();return;}
+ if(run.health<=0){run.health=0;run.phase='fallen';sfx('defeat');finishSiege('fallen');message('THE FORTRESS HAS FALLEN');notice('Tier '+roman(run.tier)+' · Wave '+run.wave+' • Permanent progress saved');save();showLobby('FORTRESS FALLEN · Tier '+roman(run.tier)+' · Reached Wave '+run.wave+' · Select a tier to fight again');refreshHUD();return;}
  advanceCombatDoctrine(dt);
  if(run.shotClock<=0){const targets=sortedTargetEnemies();if(targets.length){recordFocusRedirect(targets[0]);let count=projectileCount();for(let i=0;i<count;i++){const tar=targets[i%targets.length];shoot(tar);if(Math.random()<skill('double')*.08)shoot(tar,damage()*.65,'arrow',476,390);}run.shotClock=attackInterval();}}
  if(run.stationClock<=0){const targets=sortedTargetEnemies();if(targets.length){if(station('ballista')||station('thunder'))recordFocusRedirect(targets[0]);if(station('ballista'))shoot(targets[0],damage()*(.6+station('ballista')*.22),'ballista',240,360);if(station('thunder'))shoot(targets[Math.min(1,targets.length-1)],damage()*(.4+station('thunder')*.15),'lightning',760,360);}run.stationClock=Math.max(.48,2.9/(1+station('ballista')*.06+station('thunder')*.05))/(p.combatPassive==='conductor'?1.2:1);}
@@ -3773,6 +3798,7 @@ function awardRelicChallenge(tier,wave,knowledge){
 }
 function completeWave(){
  if(run.phase!=='fighting')return;
+ sfx('waveClear');
  captureWavePressure('cleared'); // Before original healing, rewards or next-wave counters.
  const cleared=run.wave,tier=run.tier,multi=tierReward(tier);
  run.wavesCleared=(run.wavesCleared||0)+1;
@@ -3788,7 +3814,7 @@ function completeWave(){
  const echoWallAtClear=run.health/Math.max(1,run.maxHealth);
  const firstClear=cleared>(p.bestByTier[tier]||0);
  if(firstClear)p.uniqueClears++;
- p.best=Math.max(p.best,cleared);p.bestByTier[tier]=Math.max(p.bestByTier[tier]||0,cleared);{const opened=reconcileTierGates();if(opened)notice('TIER '+roman(opened)+' UNLOCKED · '+(tierNames[opened-1]||'').toUpperCase());}
+ p.best=Math.max(p.best,cleared);p.bestByTier[tier]=Math.max(p.bestByTier[tier]||0,cleared);{const opened=reconcileTierGates();if(opened){notice('TIER '+roman(opened)+' UNLOCKED · '+(tierNames[opened-1]||'').toUpperCase());sfx('unlock');}}
  p.highestWave=Math.max(p.highestWave,cleared+1);p.clears++;xpAdd(15+cleared*5);grantDrops();if(run.encounter?.wave===cleared&&run.encounter.kind==='treasure')grantDrops();
  run.maxHealth=maxWall();run.health=Math.min(run.maxHealth,run.health+run.maxHealth*(.08+.42*(1-Math.exp(-t('regen')/120))+skill('mend')*.025+dominionBonus('healing')));
  if(tierMilestones(tier).includes(cleared))rewardMilestone(tier,cleared);
@@ -4826,19 +4852,20 @@ function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(ru
   ctx.translate(echo.x,echo.y+echo.h*.5);
   ctx.rotate((echo.heavy?-.24:-.55)*progress);
   ctx.scale(1+progress*.14,Math.max(.08,1-progress*(echo.heavy?.65:.82)));
-  ctx.drawImage(echo.image,-echo.w/2,-echo.h,echo.w,echo.h);
+  ctx.drawImage(echo.image,0,0,echo.fw,echo.image.naturalHeight,-echo.w/2,-echo.h,echo.w,echo.h);
   ctx.restore();
  }
  // Moving battle units: distinct image sprites, shadow, perspective, HP and state effects.
- for(const e of sortedRenderEnemies()){let s=clamp(.28+(e.y-105)/300*.83,.27,1.18)*(e.type==='siegebeast'?2.28:e.type==='warlord'?2.05:e.type==='ogre'?2.25:e.type==='guardian'||e.type==='banneret'?1.18:1);let im=sprites[e.type==='warlord'&&e.bossStyle?'warlord_'+e.bossStyle:e.type];if(!im||!im.complete)continue;let sw=im.naturalWidth*s,sh=im.naturalHeight*s,py=e.y-sh/2+Math.sin(e.wobble*1.3)*(e.type==='imp'?6:1);ctx.fillStyle='rgba(14,26,20,.43)';ctx.beginPath();ctx.ellipse(e.x,e.y+sh*.4,sw*.43,Math.max(3,6*s),0,0,Math.PI*2);ctx.fill();ctx.save();ctx.shadowColor='rgba(10,18,26,.75)';ctx.shadowBlur=Math.max(3,6*s);if(e.buildup>0)ctx.filter='brightness(1.8)';if(e.golden)ctx.filter='sepia(1) saturate(2) hue-rotate(340deg) brightness(1.15)';ctx.imageSmoothingEnabled=false;
+ for(const e of sortedRenderEnemies()){let s=clamp(.28+(e.y-105)/300*.83,.27,1.18)*unitScale(e.type);let im=sprites[e.type==='warlord'&&e.bossStyle?'warlord_'+e.bossStyle:e.type];if(!im||!im.complete)continue;const fw=spriteFrameWidth(im),frame=unitFrame(e,im),strip=(im.pkFrames||1)>1;let sw=fw*s,sh=im.naturalHeight*s,py=e.y-sh/2+Math.sin(e.wobble*1.3)*(e.type==='imp'?6:1);ctx.fillStyle='rgba(14,26,20,.43)';ctx.beginPath();ctx.ellipse(e.x,e.y+sh*.4,sw*.43,Math.max(3,6*s),0,0,Math.PI*2);ctx.fill();ctx.save();ctx.shadowColor='rgba(10,18,26,.75)';ctx.shadowBlur=Math.max(3,6*s);if(e.buildup>0)ctx.filter='brightness(1.8)';if(e.golden)ctx.filter='sepia(1) saturate(2) hue-rotate(340deg) brightness(1.15)';ctx.imageSmoothingEnabled=false;
  // Visual-only marching silhouettes: grounded foot pivot, distinct gait by
  // creature mass, and brief cast/dash poses. Never change combat coordinates.
  // Reduced-motion preference leaves the original still sprite untouched.
  if(!reduceMotion&&run.phase==='fighting'){
   const heavy=e.type==='ogre'||e.type==='siegebeast'||e.type==='warlord';
   const caster=['shaman','frostbinder','thornweaver'].includes(e.type);
-  const casting=caster&&(e.frostWindup>0||e.thornWindup>0||e.ritualClock<.35);
-  const stride=Math.sin(e.wobble*(heavy?.85:caster?1.1:1.7));
+  const casting=caster&&unitCasting(e);
+  // Painted strips already step; keep only a little of the old body sway on them.
+  const stride=Math.sin(e.wobble*(heavy?.85:caster?1.1:1.7))*(strip?.35:1);
   // Boss tells are tied to real active attack windups, not invented timers.
   // The body braces before a crush, recoils for fury and twists before blink.
   const crushing=e.type==='siegebeast'&&e.crushWindup>0;
@@ -4857,8 +4884,8 @@ function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(ru
   ctx.translate(e.x,footY);
   ctx.rotate(lean-stagger*(heavy?.055:.12));
   ctx.scale(1/squash, squash*(1-stagger*(heavy?.035:.075)));
-  ctx.drawImage(im,-sw/2,-sh,sw,sh);
- }else ctx.drawImage(im,e.x-sw/2,py,sw,sh);
+  ctx.drawImage(im,frame*fw,0,fw,im.naturalHeight,-sw/2,-sh,sw,sh);
+ }else ctx.drawImage(im,frame*fw,0,fw,im.naturalHeight,e.x-sw/2,py,sw,sh);
  ctx.restore();
  // Grounded First Watch marching footfalls: two alternating pixel-art boot
  // contacts, with a bounded dust puff on the planted foot. This is entirely
@@ -4874,8 +4901,10 @@ function draw(){let w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.save();if(ru
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.fillStyle=mass?'#51463c':'#504b43';
   ctx.globalAlpha=.65;
+  if(!strip){
   ctx.fillRect(Math.round(e.x-spread-boot/2),Math.round(ground+(step>0?0:-2*s)),boot*2,boot);
   ctx.fillRect(Math.round(e.x+spread-boot/2),Math.round(ground+(step<0?0:-2*s)),boot*2,boot);
+  }
   if(contact>.84&&!caster){
    const planted=step>0?-spread:spread;
    const dust=Math.max(2,Math.round(3*s));
@@ -5320,6 +5349,7 @@ function bossTelegraph(boss){
  }
  return null;
 }
+function currencySnapshot(){return (Number(p.gold)||0)+(Number(p.essence)||0)+(Number(p.knowledge)||0)+(Number(p.sigils)||0)+(Number(p.points)||0);}
 function refreshHUD(){
  let r=[['🟡','GOLD',p.gold],['🔷','ESSENCE',p.essence],['📖','KNOWLEDGE',p.knowledge],['💠','SIGILS',p.sigils],['✦','SKILL POINTS',p.points]];
  const resourceMarkup=r.map(a=>`<div class="resource"><span class="glyph">${a[0]}</span><div><small>${a[1]}</small><strong>${fmt(a[2])}</strong></div></div>`).join('');
@@ -5704,7 +5734,7 @@ function handleArmoryClick(target){
  if(target.dataset.gearUndo!==undefined){if(!lastGearSale)return;const {items,gold}=lastGearSale;
    if(p.gold<gold||p.inventory.length+items.length>inventoryCap){notice('NOT ENOUGH GOLD OR INVENTORY SPACE TO UNDO');return;}
    p.gold-=gold;p.inventory.push(...items);lastGearSale=null;save();refreshHUD();renderPanel();notice('LAST SALE REVERSED');return;}
- if(target.dataset.action){action(target.dataset.action);return;}
+ if(target.dataset.action){const spent=currencySnapshot();action(target.dataset.action);if(currencySnapshot()<spent)sfx('purchase');return;}
 }
 function trainCostAt(row,lv){
  const [id,,,base,mul]=row;
@@ -6050,6 +6080,8 @@ function renderPanel(){
   html+=renderSaveRecoveryPanel();
   html+=renderPortableBackupPanel();
   html+=renderSiegeHistory();
+  html+=renderAudioSettings();
+  html+='<div class="setting-row"><span>New here, or need a refresher? A 30-second guided tour of the battle and your upgrades.</span><button class="wide-btn" data-action="replayTutorial">REPLAY GUIDE</button></div>';
   html+=siegeGuardSettings();
   html+=`<div class="setting-row"><span>Download a JSON backup of permanent progression</span><button class="wide-btn" data-action="export">EXPORT SAVE</button></div><div class="setting-row"><span>Restore a saved backup from your device (up to Tier XXX)</span><input id="importFile" aria-label="Import save backup" type="file" accept="application/json,.json"></div>${hasImportRecovery()?'<div class="setting-row"><span>Made an import by mistake? Your previous save is safely available.</span><button class="wide-btn" data-action="undoImport">UNDO LAST IMPORT</button></div>':''}<div class="setting-row"><span>Current combat: ${run.phase} · Autosaved on upgrades and wave clears</span><button class="wide-btn" data-action="save">SAVE NOW</button></div>${renderVisualSettings()}<div class="setting-row"><span>Save or share a clean 960×540 PNG of the current battlefield art, including terrain, flags, creatures and projectiles. The HUD is not included; the image is never uploaded automatically.</span><button class="wide-btn" data-action="battleSnapshot">SHARE BATTLEFIELD PNG</button></div><div class="setting-row"><span>Compare the same live battlefield twice in one PNG: original artwork on the left, tactical LENS on the right. Your current visual setting is restored after capture.</span><button class="wide-btn" data-action="battleCompare">COMPARE LENS PNG</button></div><div class="setting-row"><span>Optional iPhone Device Check: track canvas paints, animation callbacks and frame gaps on this device. No upload or saved telemetry.</span><button class="wide-btn" data-action="deviceCheck">${deviceCheckEnabled?'STOP DEVICE CHECK':'START DEVICE CHECK'}</button></div><p class="lead">Primal Knight – Onslaught · Free to play · No purchases or subscriptions.</p>`;
  }
@@ -6176,6 +6208,13 @@ function action(text){let[type,id]=text.split(':');if(type==='train'){let row=tr
  else if(type==='guardWaves'||type==='guardMinutes'||type==='guardWall'){
   const ok=setSiegeGuardOption(type,id);
   notice(ok?'SIEGE GUARD · REST CONTROL UPDATED':'SIEGE GUARD · OPTION UNAVAILABLE');
+  renderPanel();return;
+ }
+ else if(type==='replayTutorial'){
+  openTab('battle');setTimeout(()=>startTutorial(true),150);return;
+ }
+ else if(type==='audioMute'){
+  if(window.PKAudio){const m=!window.PKAudio.settings().muted;window.PKAudio.set('muted',m);notice(m?'SOUND MUTED':'SOUND ON');}
   renderPanel();return;
  }
  else if(type==='visualMode'){
@@ -6315,6 +6354,16 @@ function pauseForSiegeGuard(reason){
  return true;
 }
 
+function renderAudioSettings(){
+ const a=typeof window!=='undefined'&&window.PKAudio?window.PKAudio.settings():null;
+ if(!a)return '';
+ const slider=(key,label,value)=>'<label class="audio-slider"><span>'+label+'</span><input type="range" min="0" max="100" step="5" value="'+Math.round(value*100)+'" data-audio="'+key+'" aria-label="'+label+' volume"><output>'+Math.round(value*100)+'%</output></label>';
+ return '<section class="audio-settings" role="group" aria-label="Sound settings">'+
+  '<div class="visual-settings-heading"><strong>✦ SOUND</strong><small>STARTS AFTER YOUR FIRST TAP · FOLLOWS THE SILENT SWITCH</small></div>'+
+  slider('music','Music',a.music)+slider('sfx','Effects',a.sfx)+
+  '<div class="setting-row"><span>'+(a.muted?'All sound is muted on this device.':'Sound is on. Mute silences music and effects together.')+'</span>'+
+  '<button class="wide-btn" data-action="audioMute" aria-pressed="'+a.muted+'">'+(a.muted?'UNMUTE':'MUTE ALL')+'</button></div></section>';
+}
 function renderVisualSettings(){
  return '<section class="visual-settings" role="group" aria-label="iPhone visual performance profile">'+
   '<div class="visual-settings-heading"><strong>✦ BATTLEFIELD PERFORMANCE</strong><small>VISUALS ONLY · NO GAME SPEED CHANGES</small></div>'+
@@ -6641,10 +6690,13 @@ function loop(tm){
 }
 $('nav').addEventListener('click',e=>{let b=e.target.closest('[data-hub]');if(b)openTab(b.dataset.hub,true)});
 $('subnav').addEventListener('click',e=>{let b=e.target.closest('[data-subtab]');if(b)openTab(b.dataset.subtab)});
+$('panelContent').addEventListener('input',e=>{const el=e.target;if(!el||!el.dataset||!el.dataset.audio||!window.PKAudio)return;
+ window.PKAudio.set(el.dataset.audio,Number(el.value)/100);const out=el.parentNode&&el.parentNode.querySelector('output');if(out)out.textContent=el.value+'%';
+ if(el.dataset.audio==='sfx')window.PKAudio.sfx('purchase');});
 $('panelContent').addEventListener('click',e=>{
  let target=e.target.closest('button');if(!target||target.disabled)return;
  if(target.dataset.gearSlot){armoryDrawerSlot=target.dataset.gearSlot;armorySellRarities.clear();lastGearSale=null;renderArmoryDrawer();return;}
- if(target.dataset.action){action(target.dataset.action);return;}
+ if(target.dataset.action){const spent=currencySnapshot();action(target.dataset.action);if(currencySnapshot()<spent)sfx('purchase');return;}
  if(target.dataset.goto){openTab(target.dataset.goto);return;}
  if(target.dataset.banner){if(p.banners.includes(target.dataset.banner)){p.activeBanner=target.dataset.banner;save();renderPanel();notice('BANNER EQUIPPED');}return;}
  if(target.dataset.heroInspect){heroSelectedSkill=target.dataset.heroInspect;const sc=$('panelContent');const y=sc.scrollTop;renderPanel();sc.scrollTop=y;return;}
@@ -6942,6 +6994,114 @@ document.addEventListener('visibilitychange',()=>{
 });
 // Home Screen auto-update (index.html) asks whether a siege is running before reloading,
 // and saves first. Never reload mid-siege: an active run is not part of the save.
+/* Dec 2026 — first-time guided tour. Two lobby steps, then six steps in the first siege
+   while the battle is paused. Shown once per device (localStorage), skippable at any step,
+   replayable from Settings. Purely presentational: no save fields, rewards or combat changes. */
+const tutorialKey='primal_knight_tutorial_v1';
+const tutorialSteps=[
+ {phase:'lobby',title:'Welcome, Warden',body:'One knight holds this wall. Every wave you survive makes him stronger, and nothing you earn is ever lost. Here is the 30-second tour.',next:'SHOW ME'},
+ {phase:'lobby',target:()=>$('launchTierButton'),title:'Start a siege',body:'Every territory has 10,000 waves. Clear wave 100 of Tier I to open Tier II; later tiers ask for more. Tap START to begin.',tap:true},
+ {phase:'battle',target:()=>$('game'),title:'Hold the line',body:'Your knight shoots on his own and the abilities on the bar cast themselves. Enemies march up the road toward your wall.'},
+ {phase:'battle',target:()=>$('wallText')?.parentElement,title:'Fortress integrity',body:'Enemies that reach the wall damage it. If it falls, the siege ends, but you keep every reward you earned.'},
+ {phase:'battle',target:()=>$('waveName')?.parentElement,title:'Waves and checkpoints',body:'Every 25 waves you clear becomes a checkpoint, so your next siege can start deeper. Bosses guard each chapter.'},
+ {phase:'battle',target:()=>['speedButton','pauseButton','exitRunButton'].map(id=>$(id)),title:'Battle controls',body:'Change speed, pause, or end the run here. Ending early keeps your rewards too.'},
+ {phase:'battle',target:()=>$('nav'),title:'Grow stronger',body:'Spend your loot between sieges: HERO for skills and abilities, POWER for training, GEAR for equipment and runes, FORTRESS for stations.'},
+ {phase:'battle',target:()=>$('settingsButton'),title:'You are ready',body:'Sound, save backups and this tour live in Settings. Good hunting!',next:'FINISH'}
+];
+let tutorialStep=-1,tutorialPausedSpeed=0,tutorialEl=null,tutorialWaitTimer=0;
+function tutorialSeen(){try{return localStorage.getItem(tutorialKey)==='done';}catch(e){return true;}}
+function tutorialMarkDone(){try{localStorage.setItem(tutorialKey,'done');}catch(e){}}
+function tutorialRects(step){
+ let t=step.target&&step.target();if(!t)return null;
+ const list=(Array.isArray(t)?t:[t]).filter(el=>el&&!el.hidden&&el.getBoundingClientRect);
+ const rects=list.map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+ if(!rects.length)return null;
+ const x=Math.min(...rects.map(r=>r.left)),y=Math.min(...rects.map(r=>r.top));
+ return {x,y,w:Math.max(...rects.map(r=>r.right))-x,h:Math.max(...rects.map(r=>r.bottom))-y};
+}
+function tutorialLayout(){
+ if(!tutorialEl||tutorialStep<0)return;
+ const step=tutorialSteps[tutorialStep],r=tutorialRects(step),vw=innerWidth,vh=innerHeight,pad=6;
+ const hole=tutorialEl.querySelector('.coach-hole'),card=tutorialEl.querySelector('.coach-card');
+ const blocks=[...tutorialEl.querySelectorAll('.coach-block')];
+ if(!r){hole.style.cssText='left:50%;top:50%;width:0;height:0';
+  blocks.forEach((b,i)=>b.style.cssText=i?'display:none':'left:0;top:0;width:100%;height:100%');}
+ else{
+  const x=Math.max(2,r.x-pad),y=Math.max(2,r.y-pad),w=Math.min(vw-4,r.w+pad*2),h=Math.min(vh-4,r.h+pad*2);
+  hole.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+  // Clicks outside the spotlight are blocked; inside it they reach the game only on tap steps.
+  const cut=step.tap?[[0,0,vw,y],[0,y+h,vw,vh-y-h],[0,y,x,h],[x+w,y,vw-x-w,h]]:[[0,0,vw,vh]];
+  blocks.forEach((b,i)=>{const c=cut[i];b.style.cssText=c?`left:${c[0]}px;top:${c[1]}px;width:${c[2]}px;height:${c[3]}px`:'display:none';});
+ }
+ card.style.maxWidth=Math.min(360,vw-24)+'px';
+ const cw=Math.min(360,vw-24),ch=card.offsetHeight||150;
+ let top,left=r?Math.min(Math.max(12,r.x+r.w/2-cw/2),vw-cw-12):(vw-cw)/2;
+ if(!r)top=(vh-ch)/2;
+ else if(r.y+r.h+pad+ch+16<vh)top=r.y+r.h+pad+12;
+ else if(r.y-pad-ch-12>0)top=r.y-pad-ch-12;
+ else top=Math.max(12,Math.min(vh-ch-12,r.y+r.h/2-ch/2));
+ card.style.left=left+'px';card.style.top=top+'px';
+}
+function renderTutorialStep(){
+ const step=tutorialSteps[tutorialStep];if(!step)return endTutorial(true);
+ if(!tutorialEl){
+  tutorialEl=document.createElement('div');tutorialEl.className='coach';tutorialEl.setAttribute('role','dialog');tutorialEl.setAttribute('aria-modal','true');
+  tutorialEl.innerHTML='<div class="coach-block"></div><div class="coach-block"></div><div class="coach-block"></div><div class="coach-block"></div><div class="coach-hole"></div><div class="coach-card"></div>';
+  document.body.appendChild(tutorialEl);document.body.classList.add('coach-active');
+  tutorialEl.addEventListener('click',e=>{const b=e.target.closest('[data-coach]');if(!b)return;
+   if(b.dataset.coach==='skip')endTutorial(true);else advanceTutorial();});
+ }
+ const n=tutorialSteps.length;
+ tutorialEl.querySelector('.coach-card').innerHTML=
+  '<div class="coach-count">'+(tutorialStep+1)+' / '+n+'</div><h3>'+step.title+'</h3><p>'+step.body+'</p>'+
+  '<div class="coach-actions"><button type="button" class="coach-skip" data-coach="skip">'+(tutorialStep===n-1?'':'SKIP TOUR')+'</button>'+
+  (step.tap?'<span class="coach-hint">TAP THE HIGHLIGHT</span>':'<button type="button" class="coach-next" data-coach="next">'+(step.next||'NEXT')+'</button>')+'</div>';
+ tutorialEl.setAttribute('aria-label',step.title);
+ tutorialEl.dataset.tap=step.tap?'1':'';
+ requestAnimationFrame(tutorialLayout);tutorialLayout();
+ const next=tutorialEl.querySelector('.coach-next');if(next)try{next.focus({preventScroll:true});}catch(e){}
+}
+function tutorialPause(){if(siegeActive()&&run.speed>0){tutorialPausedSpeed=run.speed;storedSpeed=run.speed;run.speed=0;syncBattleControls();}}
+function tutorialResume(){if(tutorialPausedSpeed&&siegeActive()&&run.speed===0){run.speed=tutorialPausedSpeed;syncBattleControls();}tutorialPausedSpeed=0;}
+function advanceTutorial(){
+ tutorialStep++;
+ const step=tutorialSteps[tutorialStep];
+ if(!step)return endTutorial(true);
+ if(step.phase==='battle'&&!siegeActive()){tutorialHide();return;}
+ if(step.phase==='battle')tutorialPause();
+ renderTutorialStep();
+}
+function tutorialHide(){if(tutorialEl){tutorialEl.remove();tutorialEl=null;}document.body.classList.remove('coach-active');}
+function endTutorial(done){tutorialHide();tutorialResume();if(done)tutorialMarkDone();tutorialStep=-1;clearInterval(tutorialWaitTimer);tutorialWaitTimer=0;}
+// The siege started (from the START step, or any other way): continue with the battle steps
+// once the first enemies are on the road.
+function tutorialWatch(){
+ if(tutorialStep<0)return;
+ const step=tutorialSteps[tutorialStep];
+ if(step&&step.phase==='lobby'&&siegeActive()){
+  tutorialHide();tutorialStep=tutorialSteps.findIndex(s=>s.phase==='battle')-1;
+ }
+ if(tutorialEl)return tutorialLayout();
+ if(siegeActive()&&run.enemies.some(e=>!e.dead&&e.y>150))advanceTutorial();
+}
+function startTutorial(force=false){
+ if(typeof window==='undefined'||window.__PK_TEST__||!document.body)return false;
+ if(!force&&tutorialSeen())return false;
+ endTutorial(false);
+ tutorialStep=siegeActive()?tutorialSteps.findIndex(s=>s.phase==='battle')-1:-1;
+ if(siegeActive()){tutorialWaitTimer=setInterval(tutorialWatch,250);tutorialWatch();return true;}
+ advanceTutorial();tutorialWaitTimer=setInterval(tutorialWatch,250);
+ return true;
+}
+if(typeof window!=='undefined'&&!window.__PK_TEST__&&typeof addEventListener==='function'){
+ addEventListener('resize',()=>tutorialLayout());
+ setTimeout(()=>{try{if(!tutorialSeen()&&!atlasOpen)startTutorial();}catch(e){}},900);
+}
+// Music follows the battle: calm in menus or while paused, drums in a siege, a low
+// ostinato while a boss is on the field. Skipped in the test sandbox.
+if(typeof window!=='undefined'&&!window.__PK_TEST__&&typeof setInterval==='function')setInterval(()=>{try{if(!window.PKAudio)return;
+ const fighting=(run.phase==='fighting'||run.phase==='intermission')&&run.speed>0&&!document.hidden;
+ window.PKAudio.music(!fighting?'calm':run.enemies.some(e=>!e.dead&&e.isBoss)?'boss':'battle');}catch(e){}},1000);
 window.__PK_UPDATE_HOOKS__={busy:()=>!['ready','fallen','completed'].includes(run.phase),save:()=>{try{return save()!==false}catch{return false}}};
 // Royal Workshop (Dec 2026): uncapped Gold upgrades, Tower-style. Each rank is
 // small; prices grow 9% per rank, so banked Gold always has a useful home.

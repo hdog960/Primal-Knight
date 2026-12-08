@@ -3771,3 +3771,36 @@
   #battlefield .hero-tag { left:8px; right:auto; bottom:8px; }
   #battlefield .doctrine-hud { left:8px; right:auto; bottom:46px; }
 }
+
+/* Sound settings (audio.js): two volume sliders and a mute toggle in Settings. */
+.audio-settings{margin:16px 0;padding:14px;border:2px solid #9d7c4c;
+ background:linear-gradient(130deg,#26363ded,#151e2be8);
+ box-shadow:inset 0 0 0 1px #223b40,0 3px 13px #080f17a0}
+.audio-slider{display:grid;grid-template-columns:72px 1fr 44px;align-items:center;gap:10px;margin:10px 0}
+.audio-slider span{font:800 12px Arial,sans-serif;color:#ffe2a0;letter-spacing:.4px}
+.audio-slider output{font:800 12px Arial,sans-serif;color:#e4d5bb;text-align:right}
+.audio-slider input[type=range]{width:100%;height:28px;accent-color:#d9a441;touch-action:manipulation}
+
+/* First-time guided tour (game.js startTutorial): a spotlight, a short card, Next/Skip. */
+.coach{position:fixed;inset:0;z-index:100000;pointer-events:none}
+.coach-block{position:fixed;pointer-events:auto;background:transparent;touch-action:none}
+.coach-hole{position:fixed;border-radius:10px;pointer-events:none;
+ box-shadow:0 0 0 200vmax rgba(5,8,14,.7),0 0 0 2px #ffd27a,0 0 22px 4px rgba(255,200,110,.55);
+ transition:left .28s ease,top .28s ease,width .28s ease,height .28s ease}
+.coach[data-tap="1"] .coach-hole{animation:coachPulse 1.4s ease-in-out infinite}
+@keyframes coachPulse{50%{box-shadow:0 0 0 200vmax rgba(5,8,14,.7),0 0 0 3px #ffe7a8,0 0 30px 8px rgba(255,200,110,.8)}}
+.coach-card{position:fixed;pointer-events:auto;box-sizing:border-box;width:calc(100vw - 24px);
+ padding:14px 16px 12px;border:2px solid #c9a15c;border-radius:6px;color:#f3e6cc;
+ background:linear-gradient(160deg,#2b2318f7,#16130ff7);box-shadow:0 10px 30px #000a,inset 0 0 0 1px #4a3a22;
+ transition:left .28s ease,top .28s ease}
+.coach-count{font:800 10px Arial,sans-serif;letter-spacing:1.5px;color:#c9b48a}
+.coach-card h3{margin:4px 0 6px;font:800 19px Georgia,serif;color:#ffe2a0}
+.coach-card p{margin:0 0 12px;font:14px/1.45 Arial,sans-serif;color:#efe2c8}
+.coach-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.coach-skip{background:none;border:0;color:#bfae8c;font:800 11px Arial,sans-serif;letter-spacing:1px;padding:10px 4px;min-height:44px}
+.coach-next{min-height:44px;padding:0 20px;border:2px solid #e0b663;border-radius:4px;color:#2a1a08;
+ font:800 13px Arial,sans-serif;letter-spacing:1px;background:linear-gradient(180deg,#f4cd7a,#c98f37)}
+.coach-hint{font:800 11px Arial,sans-serif;letter-spacing:1px;color:#ffd27a}
+@media (prefers-reduced-motion:reduce){.coach-hole,.coach-card{transition:none}.coach[data-tap="1"] .coach-hole{animation:none}}
+/* The tour pauses the siege itself; keep the battlefield visible under its spotlight. */
+body.coach-active #battlePauseStatus{display:none!important}

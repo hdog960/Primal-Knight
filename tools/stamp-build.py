@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stamp a new build id into index.html before every push.
 
-Sets <meta name="pk-build">, game.js?v= and style.css?v= to one fresh value,
+Sets <meta name="pk-build">, game.js?v=, audio.js?v= and style.css?v= to one fresh value,
 e.g. 0.15.32-b202612061730. Installed Home Screen copies compare pk-build with
 the live site and reload (or offer a reload during a siege) when it changes.
 
@@ -24,7 +24,8 @@ build = release + '-b' + datetime.datetime.now(datetime.timezone.utc).strftime('
 html, n_meta = re.subn(r'(<meta name="pk-build" content=")[^"]+(")', r'\g<1>' + build + r'\g<2>', html)
 html, n_js = re.subn(r'(src="game\.js\?v=)[^"]+(")', r'\g<1>' + build + r'\g<2>', html)
 html, n_css = re.subn(r'(href="style\.css\?v=)[^"]+(")', r'\g<1>' + build + r'\g<2>', html)
-if (n_meta, n_js, n_css) != (1, 1, 1):
-    sys.exit(f'expected one of each tag, found meta={n_meta} js={n_js} css={n_css}')
+html, n_audio = re.subn(r'(src="audio\.js\?v=)[^"]+(")', r'\g<1>' + build + r'\g<2>', html)
+if (n_meta, n_js, n_css, n_audio) != (1, 1, 1, 1):
+    sys.exit(f'expected one of each tag, found meta={n_meta} js={n_js} css={n_css} audio={n_audio}')
 index.write_text(html, encoding='utf-8')
 print(build)

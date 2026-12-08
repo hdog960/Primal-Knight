@@ -82,7 +82,7 @@ r.tier=17;r.phase='fighting';r.time=9;r.encounter={kind:'chapterBoss'};
 r.enemies=[{type:'warlord',isBoss:true,dead:false,bossStyle:'iron',x:480,y:220,hp:100,max:100,wobble:0,slow:0,burn:0}];
 paint.events=[];h.draw();
 const firstBossStaging=paint.events.findIndex(x=>x.type==='rect'&&x.x===18&&x.w===3);
-const enemy=paint.events.findIndex(x=>x.type==='image'&&x.src.endsWith('warlord_iron.svg'));
+const enemy=paint.events.findIndex(x=>x.type==='image'&&x.src.includes('units/warlord_iron.png'));
 const fortress=paint.events.findIndex(x=>x.type==='image'&&x.src.endsWith('foreground.png'));
 assert(firstBossStaging>=0,'Real combat canvas paints boss-specific environmental lighting');
 assert(enemy>firstBossStaging,'Boss lighting is rendered behind boss sprite and counterplay telegraphs');

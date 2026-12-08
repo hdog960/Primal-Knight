@@ -33,6 +33,14 @@ ships to players.
   scene, ability/level tags, Siege Guard line, then controls docked at the bottom).
   No backdrop image around the scene. Combat announcements and the pause panel
   share the scene's grid cell. Rules live at the end of `style.css`.
+- Enemy art: `assets/units/<type>.png` strips of 7 frames (0-5 walk, 6 action pose), painted by code in
+  `art/sprites/` (`python3 art/sprites/build.py [unit]`; `preview.py unit` for a zoomed check). Bosses and
+  the ogre paint at 1.5x (`res=1.5`), so `unitScale()` gives them smaller factors. After regenerating, bump
+  `UNIT_ART_VERSION` in game.js (sw.js caches art by URL). `unitFrame()`/`unitActionPose()` pick frames.
+- Sound: `audio.js` (loaded before game.js, stamped `?v=` like game.js) synthesizes all effects and music
+  with Web Audio; game.js calls it only through `sfx()`. Music mode is set once a second from run state.
+- Tour: `tutorialSteps` in game.js (8 steps, localStorage `primal_knight_tutorial_v1`); never runs under
+  `__PK_TEST__`; Settings → REPLAY GUIDE.
 - Art: the hero and bow are painted into `assets/foreground.png` (the bow was
   repainted by hand in Dec 2026, grip ~(604,334), arrow tip ~(628,333)); never draw a
   second hero/bow over them. Hero shots are simulated from (496,390); the renderer
@@ -70,6 +78,9 @@ ships to players.
   `p.bestByTier`) plus the named `waystonesAt`; no save field. Route-guide fixture tests set
   `window.__PK_LEGACY_WAYSTONES__` (named waystones only); checkpoints-every-25.js covers the rule.
 - Royal Workshop (`workshopData`, `ws()`): uncapped Gold sink, +0.75%/rank, ×1.09 price.
+- Deep waves: `deepWavePressure` (per tier) multiplies `outerDepthPressure` by 1+(M-1)·depth², fitted so the
+  build that clears wave 10,000 rises from ~19% (Tier I) to ~92% (Tier XXX, with crests) of the way from a
+  midgame to a maxed build. Re-fit with /tmp-style scripts built on tools/frontier-sweep.js if training changes.
 - `tools/pacing-sim.js` plays the real engine with a greedy bot (`PK_PROGRESS=1` prints every
   siege; `PK_GAME=path` compares another build). Run at 1× speed only. Finding (Dec 2026): a
   greedy spender clears early tiers as fast as waves spawn (~10.6 s/wave), so long-term

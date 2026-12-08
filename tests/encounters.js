@@ -22,12 +22,15 @@ function createWorld(seedValue=117){
  return {hooks,sandbox};
 }
 
-const spriteTypes=['guardian','raider','shaman','siegebeast','warlord','frostbinder','sapper','banneret','thornweaver','riftstalker','warlord_iron','warlord_ember','warlord_rift'];
+const spriteTypes=['goblin','skeleton','warg','imp','ogre','guardian','raider','shaman','siegebeast','warlord','frostbinder','sapper','banneret','thornweaver','riftstalker','warlord_iron','warlord_ember','warlord_rift'];
 for(const type of spriteTypes){
- const path='assets/'+type+'.svg';
- assert(fs.existsSync(path),'New enemy '+type+' has a real game sprite');
- const content=fs.readFileSync(path,'utf8');
- assert(content.includes('<svg')&&content.includes('shape-rendering="crispEdges"')&&content.includes('width="120"'),type+' has rendered standalone pixel art');
+ const path='assets/units/'+type+'.png';
+ assert(fs.existsSync(path),'Enemy '+type+' has a painted sprite strip');
+ const png=fs.readFileSync(path);
+ assert.equal(png.toString('ascii',1,4),'PNG',type+' strip is a PNG');
+ const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
+ assert.equal(width%7,0,type+' strip holds 7 equal frames (6 walk + action)');
+ assert(width/7>=60&&height>=60,type+' frames are full-size art');
 }
 const {hooks}=createWorld();
 const encounter=hooks.encounterDirector;

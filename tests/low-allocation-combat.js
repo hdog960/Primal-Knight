@@ -50,8 +50,8 @@ for(let n=0;n<500;n++){
 assert.deepEqual(Array.from(run.enemies),before,'Simulation order cannot be reordered');
 for(let n=0;n<40;n++){
  drawn.length=0;h.draw();
- const foes=drawn.filter(x=>['assets/imp.png','assets/skeleton.png','assets/warg.png','assets/goblin.png','assets/ogre.png'].includes(x));
- assert.deepEqual(foes,['assets/imp.png','assets/skeleton.png','assets/warg.png','assets/goblin.png']);
+ const foes=drawn.map(x=>String(x).replace(/\?v=.*$/,'')).filter(x=>['assets/units/imp.png','assets/units/skeleton.png','assets/units/warg.png','assets/units/goblin.png','assets/units/ogre.png'].includes(x));
+ assert.deepEqual(foes,['assets/units/imp.png','assets/units/skeleton.png','assets/units/warg.png','assets/units/goblin.png']);
  assert.strictEqual(h.renderScratch(),render);
  assert.equal(render.length,0,'Paint cannot retain dead or old enemy references');
 }

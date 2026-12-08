@@ -2,7 +2,8 @@
  *
  * - Pages (index.html, navigations): network first, cached copy only when offline.
  *   The Home Screen updater's checks (?check=) always go straight to the network.
- * - Versioned code (game.js?v=, style.css?v=): cache first; each build id is a new URL.
+ * - Versioned files (game.js, audio.js, style.css, assets/units/*.png, all with ?v=):
+ *   cache first; each new version is a new URL and replaces the older copy.
  * - Art and other files: served from cache, refreshed in the background.
  * Bump CACHE to drop everything cached by an older worker.
  */
@@ -66,6 +67,7 @@ self.addEventListener('fetch', event => {
   if (url.searchParams.has('check')) return;               // update checker: network only
   const isPage = request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   if (isPage) return event.respondWith(networkFirst(request));
-  if (/\/(game\.js|style\.css)$/.test(url.pathname) && url.searchParams.has('v')) return event.respondWith(cacheFirst(request));
+  if ((/\/(game\.js|style\.css|audio\.js)$/.test(url.pathname) || /\/assets\/units\//.test(url.pathname)) &&
+      url.searchParams.has('v')) return event.respondWith(cacheFirst(request));
   event.respondWith(staleWhileRevalidate(event));
 });

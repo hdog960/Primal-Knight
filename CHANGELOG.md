@@ -2,6 +2,12 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-08 (art, sound, tour)
+- **New enemy art.** Every enemy and boss is repainted in one matching hand-shaded style, and they now walk, run, fly and wind up with real animation frames (casters raise their staves, bosses lift their weapons before a big hit, sappers light their bombs). The four warlord styles each have their own armour and glow.
+- **Sound.** Music that follows the fight (calm in menus, drums in a siege, a heavier beat when a boss arrives) and effects for shots, hits, the wall, bosses, waves, level-ups and purchases. Music and effects volumes and Mute All are in Settings; it follows the iPhone silent switch.
+- **Guided tour.** New players get a short 8-step tour of the battle and upgrades. Skip it any time, or replay it from Settings.
+- **Deep waves match your build.** Late waves in every tier now push back harder, so reaching wave 10,000 takes a build that grows tier by tier instead of early tiers becoming trivial. Tier gates (waves 100–500) are unchanged.
+
 ## 2026-12-08
 - **Longer road between tiers.** Unlocking the next tier now takes wave 100 at Tier I, then 150, 200, 250, 300, 350, 400 and 450, and wave 500 from Tier IX onward. A tier opens the moment you clear its gate wave. Tiers you've already unlocked stay unlocked.
 - **Checkpoint every 25 waves.** Every 25 waves you clear in a tier becomes a checkpoint, on top of the named waystones. Sieges start from your deepest one by default, so a 10–15 minute siege always saves progress. Skipped waves still give nothing (no free XP, loot or milestones). The Waystone Navigator shows the named waystones plus your four deepest checkpoints. Existing saves get their checkpoints right away from their best waves.
