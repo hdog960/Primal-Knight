@@ -21,7 +21,7 @@ function world(seedValue=1112){
  class Image{constructor(){this.complete=true;this.naturalWidth=120;this.naturalHeight=120;this.src='';}}
  const store=Object.create(null);
  const sandbox={Math:random,Image,Date,console,Blob,
-  window:{__PK_TEST__:true,addEventListener(){}},
+  window:{__PK_TEST__:true,__PK_LEGACY_WAYSTONES__:true/* named waystones as restarts: feature fixture, see checkpoints-every-500.js */,addEventListener(){}},
   document:{getElementById:el,querySelectorAll:()=>[],addEventListener(){},hidden:false},
   localStorage:{getItem(k){return store[k]??null;},setItem(k,v){store[k]=String(v);},removeItem(k){delete store[k];}},
   performance:{now:()=>1000},setTimeout(){return 0;},clearTimeout(){},requestAnimationFrame(){},confirm(){return true;},

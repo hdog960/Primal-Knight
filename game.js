@@ -1041,7 +1041,7 @@ let scoutSignalsSelected=false,selectedScoutRouteId=null;
 function scoutRouteWaystone(tier,wave){
  const t=Number(tier),w=Number(wave);
  if(!Number.isInteger(t)||t<1||t>MAX_TIER||!Number.isInteger(w)||w<1||w>MAX_WAVE)return null;
- return waystonesAt.filter(stone=>stone<=w&&p.milestones[milestoneKey(t,stone)]===true).at(-1)||1;
+ return restartWaystones().filter(stone=>stone<=w&&p.milestones[milestoneKey(t,stone)]===true).at(-1)||1;
 }
 function scoutRouteOptions(tier){
  const t=Number(tier);
@@ -1136,7 +1136,7 @@ function renderLostSignalLedger(tier,startWave){
  const echoRow='<div class="lost-signal-entry echo-return-entry '+(echoClaimed?'claimed':'')+'"><span>'+
   (echoClaimed?'✓':!echoOpen?'🔒':startWave>echo.wave?'◌':'✦')+'</span><div><strong>WAVE 117 · ECHO RETURN</strong><small>'+
   (echoClaimed?'CLEARED · MEMORYBOUND SIGNET SECURED':!echoOpen?'UNLOCK AFTER WAVE 250 IN THIS TERRITORY':
-   startWave>echo.wave?'REVISIT FROM THE WAVE 100 WAYSTONE':
+   startWave>echo.wave?'REVISIT FROM AN EARLIER START WAVE':
    'SCOUT ONLY · DEFEAT TWO MARKED CHAMPIONS · ZERO BREACHES · KEEP 50% WALL')+
   '</small></div></div>';
  const sealRow='<div class="lost-signal-entry atlas-seal-entry '+(p.atlasSeals[tier]?'claimed':'')+'"><span>'+
@@ -1748,10 +1748,17 @@ function milestoneUnlockedAt(wave){
 }
 function ascUnlocked(row){return milestoneUnlockedAt(ascUnlockWave(row));}
 function ascCost(row){const rank=ascRank(row[0]);return Math.ceil(row[3]*(1+rank*.12+rank*rank*.018));}
-// Dec 2026: besides the named waystones, every 25 waves cleared in a tier is a
-// checkpoint, so a 10–15 minute siege always saves progress. Earned only from the
-// saved best cleared wave of that tier (p.bestByTier); no new save fields.
-const CHECKPOINT_STEP=25;
+// Dec 2026: a checkpoint every 500 waves cleared in a tier, and nowhere else: after a
+// loss a siege restarts at the last 500-wave mark, so depth has to be earned. Named
+// waystones (waystonesAt) only count where they sit on that grid; the off-grid ones
+// (100, 250) remain milestone landmarks but are no longer restart points. Earned only
+// from the saved best cleared wave of the tier (p.bestByTier); no new save fields.
+const CHECKPOINT_STEP=500;
+function restartWaystones(){
+ // Test-only: older route-guide fixtures replay the named-waystone-only rule.
+ if(typeof window!=='undefined'&&window.__PK_TEST__&&window.__PK_LEGACY_WAYSTONES__)return waystonesAt;
+ return waystonesAt.filter(w=>w%CHECKPOINT_STEP===0);
+}
 function checkpointTop(tier){
  // Test-only: older route-guide fixtures replay the named-waystone-only rule.
  if(typeof window!=='undefined'&&window.__PK_TEST__&&window.__PK_LEGACY_WAYSTONES__)return 0;
@@ -1759,7 +1766,7 @@ function checkpointTop(tier){
  return Math.floor(best/CHECKPOINT_STEP)*CHECKPOINT_STEP;
 }
 function waystoneForTier(tier){
- const named=waystonesAt.filter(w=>p.milestones[milestoneKey(tier,w)]).at(-1)||1;
+ const named=restartWaystones().filter(w=>p.milestones[milestoneKey(tier,w)]).at(-1)||1;
  return Math.max(named,checkpointTop(tier),1);
 }
 let useWaystone=true,echoStartSelected=false;
@@ -1769,7 +1776,7 @@ let selectedWaystoneWave=null,selectedMilestoneTarget=null;
 function earnedWaystones(tier){
  const n=Number(tier);
  if(!Number.isInteger(n)||n<1||n>MAX_TIER||n>p.unlockedTier)return [];
- const named=waystonesAt.filter(w=>p.milestones[milestoneKey(n,w)]===true),top=checkpointTop(n),steps=[];
+ const named=restartWaystones().filter(w=>p.milestones[milestoneKey(n,w)]===true),top=checkpointTop(n),steps=[];
  for(let w=CHECKPOINT_STEP;w<=top;w+=CHECKPOINT_STEP)steps.push(w);
  return [1,...[...new Set([...named,...steps])].sort((a,b)=>a-b)];
 }
@@ -1810,13 +1817,13 @@ function renderWaystoneNavigator(tier){
  const before=remaining.filter(w=>w<best).slice(0,2);
  const after=remaining.filter(w=>w>=best).slice(0,3);
  const goals=[...before,...after].slice(0,4);
- // Show the named waystones plus the four deepest 25-wave checkpoints (and any selection).
+ // Show the named waystones plus the four deepest 500-wave checkpoints (and any selection).
  const deepest=earned.at(-1),shown=earned.filter(w=>w>1&&(waystonesAt.includes(w)||w>deepest-4*CHECKPOINT_STEP||(custom&&w===selectedWaystoneWave)));
  const waypointButtons=shown.map(w=>{
   const selected=custom&&selectedWaystoneWave===w&&selectedMilestoneTarget===null;
   return '<button type="button" data-waystone-wave="'+w+'" class="waystone-choice'+(selected?' selected':'')+
    '" aria-pressed="'+selected+'"><strong>WAVE '+formatWave(w)+'</strong>'+
-   '<small>'+(waystonesAt.includes(w)?'✦ NAMED WAYSTONE':'✦ CHECKPOINT · EVERY 25 WAVES')+'</small></button>';
+   '<small>'+(waystonesAt.includes(w)?'✦ NAMED WAYSTONE':'✦ CHECKPOINT · EVERY 500 WAVES')+'</small></button>';
  }).join('');
  const goalButtons=goals.map(w=>{
   const from=nearestEarnedWaystone(tier,w);
@@ -3129,7 +3136,7 @@ function renderTierLobby(){
    <button type="button" data-start-mode="waystone" ${useWaystone&&selectedWaystoneWave===null&&!echoStartSelected&&!activeRoute?'aria-pressed="true"':''} class="${useWaystone&&selectedWaystoneWave===null&&!echoStartSelected&&!activeRoute?'selected':''}">WAYSTONE ${formatWave(stone)}</button>
     ${echoReturnEligible(tier)&&stone>=250? `<button type="button" data-start-mode="echo" ${echoStartSelected?'aria-pressed="true"':''} class="${echoStartSelected&&!activeRoute?'selected':''}">REVISIT WAVE 100</button>`:''}
     ${activeRoute?`<span class="scout-waystone-active" role="status">SCOUT ROUTE · START ${formatWave(activeRoute.start)} → ${formatWave(activeRoute.wave)}</span>`:''}
-  </div></div>`:`<div class="milestone-waystone milestone-waystone-empty"><strong>✧ YOUR FIRST WAYSTONE AWAITS AT WAVE 100</strong><small>Push deeper to permanently unlock restart checkpoints and more powerful Ascension routes.</small></div>`;
+  </div></div>`:`<div class="milestone-waystone milestone-waystone-empty"><strong>✧ YOUR FIRST CHECKPOINT AWAITS AT WAVE 500</strong><small>Clear wave 500 to restart here after a loss. Every 500 waves after that is another checkpoint.</small></div>`;
  let claimedCount=0;
  const tierLadder=tierMilestones(tier);
  const rewards=tierLadder.map(w=>{
@@ -7003,7 +7010,7 @@ const tutorialSteps=[
  {phase:'lobby',target:()=>$('launchTierButton'),title:'Start a siege',body:'Every territory has 10,000 waves. Clear wave 100 of Tier I to open Tier II; later tiers ask for more. Tap START to begin.',tap:true},
  {phase:'battle',target:()=>$('game'),title:'Hold the line',body:'Your knight shoots on his own and the abilities on the bar cast themselves. Enemies march up the road toward your wall.'},
  {phase:'battle',target:()=>$('wallText')?.parentElement,title:'Fortress integrity',body:'Enemies that reach the wall damage it. If it falls, the siege ends, but you keep every reward you earned.'},
- {phase:'battle',target:()=>$('waveName')?.parentElement,title:'Waves and checkpoints',body:'Every 25 waves you clear becomes a checkpoint, so your next siege can start deeper. Bosses guard each chapter.'},
+ {phase:'battle',target:()=>$('waveName')?.parentElement,title:'Waves and checkpoints',body:'Every 500 waves you clear becomes a checkpoint. Fall, and your next siege restarts from the last one, so make each run count. Bosses guard each chapter.'},
  {phase:'battle',target:()=>['speedButton','pauseButton','exitRunButton'].map(id=>$(id)),title:'Battle controls',body:'Change speed, pause, or end the run here. Ending early keeps your rewards too.'},
  {phase:'battle',target:()=>$('nav'),title:'Grow stronger',body:'Spend your loot between sieges: HERO for skills and abilities, POWER for training, GEAR for equipment and runes, FORTRESS for stations.'},
  {phase:'battle',target:()=>$('settingsButton'),title:'You are ready',body:'Sound, save backups and this tour live in Settings. Good hunting!',next:'FINISH'}

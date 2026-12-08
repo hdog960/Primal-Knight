@@ -2,6 +2,9 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-08 (checkpoints)
+- **Checkpoints every 500 waves.** After a loss, a siege restarts from the last 500-wave mark you've cleared in that tier (wave 1 before your first 500). The wave 100 and 250 waystones are still milestones but no longer restart points. Depth has to be earned.
+
 ## 2026-12-08 (art, sound, tour)
 - **New enemy art.** Every enemy and boss is repainted in one matching hand-shaded style, and they now walk, run, fly and wind up with real animation frames (casters raise their staves, bosses lift their weapons before a big hit, sappers light their bombs). The four warlord styles each have their own armour and glow.
 - **Sound.** Music that follows the fight (calm in menus, drums in a siege, a heavier beat when a boss arrives) and effects for shots, hits, the wall, bosses, waves, level-ups and purchases. Music and effects volumes and Mute All are in Settings; it follows the iPhone silent switch.

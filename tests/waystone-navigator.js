@@ -13,7 +13,7 @@ class El{
 const el=id=>nodes.get(id)||(nodes.set(id,new El(id)),nodes.get(id));
 class Image{constructor(){this.src='';this.complete=true;this.naturalWidth=128;this.naturalHeight=128;}}
 const sandbox={Math,Date,Image,Blob,console,confirm(){return true},
- window:{__PK_TEST__:true,addEventListener(){},matchMedia(){return{matches:false}}},
+ window:{__PK_TEST__:true,__PK_LEGACY_WAYSTONES__:true/* named waystones as restarts: feature fixture, see checkpoints-every-500.js */,addEventListener(){},matchMedia(){return{matches:false}}},
  document:{getElementById:el,querySelectorAll(){return[]},addEventListener(){},hidden:false},
  localStorage:{getItem(k){return storage[k]??null},setItem(k,v){storage[k]=String(v)},removeItem(k){delete storage[k]}},
  performance:{now(){return 1000}},setTimeout(){return 0},clearTimeout(){},requestAnimationFrame(){},

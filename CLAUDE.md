@@ -74,9 +74,10 @@ ships to players.
 - Passives are archetypes with trade-offs (`passiveArrowFactor`, `passiveWallFactor`, plus
   hunter crit/elite and conductor lightning/station-rate bonuses). The Tier XXX safety test
   in balance.js must stay red for an unprepared maxed build.
-- Checkpoints: every 25 waves cleared (`CHECKPOINT_STEP`, `checkpointTop()` from
-  `p.bestByTier`) plus the named `waystonesAt`; no save field. Route-guide fixture tests set
-  `window.__PK_LEGACY_WAYSTONES__` (named waystones only); checkpoints-every-25.js covers the rule.
+- Checkpoints: every 500 waves cleared (`CHECKPOINT_STEP`, `checkpointTop()` from `p.bestByTier`) and
+  nowhere else; named `waystonesAt` count only on that grid (`restartWaystones()`), so 100/250 are
+  landmarks, not restarts. No save field. Route-guide fixture tests set `window.__PK_LEGACY_WAYSTONES__`
+  (all named waystones, no grid); checkpoints-every-500.js covers the rule.
 - Royal Workshop (`workshopData`, `ws()`): uncapped Gold sink, +0.75%/rank, ×1.09 price.
 - Deep waves: `deepWavePressure` (per tier) multiplies `outerDepthPressure` by 1+(M-1)·depth², fitted so the
   build that clears wave 10,000 rises from ~19% (Tier I) to ~92% (Tier XXX, with crests) of the way from a

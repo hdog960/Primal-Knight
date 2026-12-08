@@ -305,7 +305,7 @@ assert.equal(hooks.p().ascension.vanguard||0,lockedBefore,'Locked Ascension cann
 const deepRun=hooks.run();
 deepRun.phase='fighting';deepRun.wave=100;deepRun.tier=1;
 hooks.completeWave();
-assert.equal(hooks.waystoneForTier(1),100,'Completing wave 100 unlocks first return waystone');
+assert.equal(hooks.waystoneForTier(1),1,'Wave 100 is a milestone landmark, not a restart point: checkpoints are every 500 waves');
 assert(hooks.p().milestones['1:100'],'Tier I original century reward still works');
 const originalTier1Sigils=hooks.p().sigils;
 deepRun.phase='fighting';deepRun.wave=150;deepRun.tier=1;
