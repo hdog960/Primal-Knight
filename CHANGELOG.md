@@ -2,6 +2,12 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-09 (balance)
+- **3× battle speed.** The speed button now cycles 1× → 2× → 3×.
+- **Tier gates are real tests.** From Tier VIII on, each tier's enemies hit harder and take more to bring down, so unlocking the next tier needs a stronger build every time. Tiers I–VII keep their pace.
+- **Upgrades last.** Upgrade prices climb steeply as each upgrade nears its cap, so your build keeps growing for most of the game instead of maxing out in a few days. Early ranks cost the same as before.
+- **Deep waves re-tuned** to match: wave 10,000 needs a stronger build in every tier, up to a fully maxed one with earned crests at Tier XXX.
+
 ## 2026-12-08 (checkpoints)
 - **Checkpoints every 500 waves.** After a loss, a siege restarts from the last 500-wave mark you've cleared in that tier (wave 1 before your first 500). The wave 100 and 250 waystones are still milestones but no longer restart points. Depth has to be earned.
 

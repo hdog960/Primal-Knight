@@ -79,11 +79,23 @@ ships to players.
   landmarks, not restarts. No save field. Route-guide fixture tests set `window.__PK_LEGACY_WAYSTONES__`
   (all named waystones, no grid); checkpoints-every-500.js covers the rule.
 - Royal Workshop (`workshopData`, `ws()`): uncapped Gold sink, +0.75%/rank, ×1.09 price.
-- Deep waves: `deepWavePressure` (per tier) multiplies `outerDepthPressure` by 1+(M-1)·depth², fitted so the
-  build that clears wave 10,000 rises from ~19% (Tier I) to ~92% (Tier XXX, with crests) of the way from a
-  midgame to a maxed build. Re-fit with /tmp-style scripts built on tools/frontier-sweep.js if training changes.
+- Balance model (Dec 2026): `tools/progression-model.js` plays the real engine along one build path
+  (stage 0 fresh, 1 midgame = `rampMidRanks`, 2 every cap). Modes: `gates` (stage needed for each gate,
+  tested as the last 25 waves back to back), `deep` (wave 10,000), `economy` (income, costs, hours per
+  stage). Targets: gates rise from 0.24 (Tier I) to 1.40 (Tier XXIX); wave 10,000 from 1.17 to 1.97;
+  fresh to maxed about 3,600 hours at 1x (about 1,200 real hours at 3x). Re-fit when combat or prices change.
+- Enemy strength: `tierStrength` (per tier) multiplies enemy health (via `tierThreat`) and wall damage.
+  Health alone cannot gate late tiers: big walls outlast unkillable enemies.
+- Deep waves: `deepWavePressure` (per tier, >= 1) scales `outerDepthPressure` by 1+(M-1)*depth^2; it
+  replaced the old outer-tier ramp. Difficulty only rises with depth (smoke.js checks it).
+- Prices: `costRamp(id,rank,cap)` multiplies capped Gold/Essence/Knowledge upgrades along each upgrade's
+  own path (`rampMidRanks`, `costRampKnots`, 10^value). `trainCostAt` is the only training price formula:
+  shops, planners and batch buys must use it. Sigil prices are not ramped. Tests price ranks through
+  the `trainCostAt` test hook, never a copied formula.
+- Battle speed: 1x/2x/3x (`BATTLE_SPEEDS`); at 3x each frame runs as two half-steps.
 - `tools/pacing-sim.js` plays the real engine with a greedy bot (`PK_PROGRESS=1` prints every
-  siege; `PK_GAME=path` compares another build). Run at 1× speed only. Finding (Dec 2026): a
+  siege; `PK_GAME=path` compares another build; `PK_SIEGE_CAP_MIN` sets the siege length, use
+  ~240 now that checkpoints are 500 waves apart). Run at 1× speed only. Finding (Dec 2026): a
   greedy spender clears early tiers as fast as waves spawn (~10.6 s/wave), so long-term
   pacing is set by deep waves and checkpoint (waystone) spacing, not by tier gates.
 

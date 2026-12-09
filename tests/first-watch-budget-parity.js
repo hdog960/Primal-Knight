@@ -179,9 +179,9 @@ assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.
 assert(css.includes('.veteran-envelope')&&css.includes('.veteran-envelope-paths'));
 assert(css.includes('@media(max-width:610px){.veteran-envelope-paths{grid-template-columns:1fr}}'));
 const price=(id,lv)=>{
- const model={power:[8,1.125],haste:[8,1.155],fort:[10,1.12]};
- const [base,mul]=model[id];
- return Math.floor(base*(1+lv*.075+lv*lv*.004)*Math.pow(1+(mul-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120)));
+ // The game's own rank price (includes the Dec 2026 cost ramp), never a copied formula.
+ price.hooks=price.hooks||world(1).h;
+ return price.hooks.trainCostAt(id,lv);
 };
 const fresh=world(151201);
 assert.equal(fresh.h.veteranWatchEnvelope(),null);

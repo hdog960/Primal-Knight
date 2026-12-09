@@ -178,9 +178,9 @@ assert(css.includes('.veteran-watch-goals')&&css.includes('.veteran-watch-plans'
 assert(css.includes('@media(max-width:610px){.veteran-watch-goals,.veteran-watch-plans{grid-template-columns:1fr}}'));
 assert(css.includes('.veteran-watch-footer button{min-height:44px'));
 const price=(id,lv)=>{
- const model={power:[8,1.125],haste:[8,1.155],fort:[10,1.12],essence:[30,1.17]};
- const [base,mul]=model[id];
- return Math.floor(base*(1+lv*.075+lv*lv*.004)*Math.pow(1+(mul-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120)));
+ // The game's own rank price (includes the Dec 2026 cost ramp), never a copied formula.
+ price.hooks=price.hooks||world(1).h;
+ return price.hooks.trainCostAt(id,lv);
 };
 const starter=world(151110);
 assert.equal(starter.h.veteranWatchStrategy(),null);

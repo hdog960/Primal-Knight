@@ -224,9 +224,9 @@ assert.equal(fh.veteranWatchEnvelope(),null,'Completed First Watch has no redund
 
 // Independent original-price formula for the three tested permanent Training paths.
 function price(id,lv){
- const model={power:[8,1.125],haste:[8,1.155],fort:[10,1.12]};
- const [base,mul]=model[id];
- return Math.floor(base*(1+lv*.075+lv*lv*.004)*Math.pow(1+(mul-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120)));
+ // The game's own rank price (includes the Dec 2026 cost ramp), never a copied formula.
+ price.hooks=price.hooks||world(1).h;
+ return price.hooks.trainCostAt(id,lv);
 }
 function costNext(p,id,count){
  const rank=p.training[id]||0;

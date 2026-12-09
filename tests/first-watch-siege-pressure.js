@@ -18,7 +18,7 @@ function world(seed0,source){
  class Image{constructor(){this.complete=true;this.naturalWidth=120;this.naturalHeight=120;this.src=''}}
  const store=Object.assign(Object.create(null),source||{});
  const sandbox={Math:random,Date,Image,Blob,console,confirm(){return true},
-  window:{__PK_TEST__:true,__PK_LEGACY_GATES__:true/* replays the pre-Dec-2026 tier gates; pacing is covered by smoke.js */,addEventListener(){},matchMedia(){return{matches:false}}},
+  window:{__PK_TEST__:true,__PK_LEGACY_GATES__:true,__PK_LEGACY_BALANCE__:true/* replays the pre-Dec-2026 tier gates, enemy strength and prices; pacing is covered by smoke.js */,addEventListener(){},matchMedia(){return{matches:false}}},
   document:{hidden:false,getElementById:el,querySelectorAll(){return[]},addEventListener(){}},
   localStorage:{getItem(k){return Object.hasOwn(store,k)?store[k]:null},setItem(k,v){store[k]=String(v)},removeItem(k){delete store[k]}},
   performance:{now(){return 1000}},setTimeout(){return 0},clearTimeout(){},requestAnimationFrame(){},
@@ -235,9 +235,9 @@ assert(pressure.el('siegeReportMetrics').innerHTML.includes('WALL HP LOST TO SAP
 // actual 66-siege character, then genuinely spend earned Essence with
 // different priorities for the remaining sieges. No injected waves/rewards.
 function price(id,lv){
- const model={power:[8,1.125],haste:[8,1.155],fort:[10,1.12]};
- const [base,mul]=model[id];
- return Math.floor(base*(1+lv*.075+lv*lv*.004)*Math.pow(1+(mul-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120)));
+ // The game's own rank price (includes the Dec 2026 cost ramp), never a copied formula.
+ price.hooks=price.hooks||world(1).h;
+ return price.hooks.trainCostAt(id,lv);
 }
 function costNext(p,id,count){
  const rank=p.training[id]||0;

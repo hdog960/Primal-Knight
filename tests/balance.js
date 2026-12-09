@@ -22,7 +22,11 @@ function createWorld(seedValue=117){
  return {hooks,sandbox};
 }
 const gearSlots=['amulet','chest','helm','legs','boots','gauntlets','ring1','ring2','ring3','ring4'];
+const progressionModel=require('../tools/progression-model.js');
 function buildProfile(hooks,peak=false){
+ // Dec 2026: "endgame" means every capped upgrade at its cap (the model's stage 2), not a
+ // partial build. Dominion crests stay separate (the crest flag below).
+ if(peak){const p=progressionModel.applyStage(hooks,2,1);return p;}
  const p=hooks.p();
  const training=peak
   ?{power:1200,haste:500,fort:1000,crit:220,critDmg:500,pierce:250,regen:500,resist:200,multishot:40,range:350,boss:500,shock:150}

@@ -106,7 +106,7 @@ clickButton({action:'train:power'});
 assert(storedSave&&JSON.parse(storedSave).training.power===1,'Essence purchases persist');
 hooks.p().essence=100000;
 const beforeBatchRank=hooks.p().training.power, beforeBatchEssence=hooks.p().essence;
-const oneCostAt=lv=>Math.floor(8*(1+lv*.075+lv*lv*.004)*Math.pow(1+(1.125-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120)));
+const oneCostAt=lv=>hooks.trainCostAt('power',lv); // the game's own rank price, never a copied formula
 const tenCost=Array.from({length:10},(_,i)=>oneCostAt(beforeBatchRank+i)).reduce((a,b)=>a+b,0);
 clickButton({action:'trainBatch:power'});
 assert.equal(hooks.p().training.power,beforeBatchRank+10,'Training can purchase 10 affordable ranks');
@@ -411,7 +411,7 @@ assert.equal(hooks.tierMilestones(16).length,33,'Old tiers get eight new first-v
 assert.equal(hooks.tierMilestones(17).length,44,'Outer tiers get an expanded 44-milestone conquest ladder');
 assert(!hooks.tierMilestones(16).includes(125),'Outer-only milestones do not appear in earlier territories');
 assert(hooks.tierMilestones(30).includes(9500),'Final tier has a penultimate Trial at wave 9500');
-assert.equal(hooks.tierThreat(16),1+15*.64,'Original Tier XVI strength preserved');
+assert(hooks.tierThreat(16)>=1+15*.64,'Tier XVI is never easier than its original strength (Dec 2026 gate retune may only add)');
 assert(hooks.tierThreat(30)>hooks.tierThreat(16)*2,'Tier XXX adds meaningful endgame difficulty');
 assert(hooks.tierReward(30)>hooks.tierReward(16),'Higher-tier wave resources appropriately reward the additional risk');
 const startWatch=hooks.renderFirstWatch();
@@ -494,9 +494,10 @@ assert.equal(p09.unlockedTier,12,'Already unlocked tiers are never taken away');
 p09.unlockedTier=30;
 assert(hooks.outerDepthPressure(16,100)===1,'Deep-wave pressure starts after wave 100');
 for(let t=1;t<=16;t++)assert(hooks.outerDepthPressure(t,500)<1.025,'Tier gates (waves 100-500) are effectively untouched by deep-wave pressure');
-assert(hooks.outerDepthPressure(1,10000)>=5&&hooks.outerDepthPressure(16,10000)>=10,'Early tiers gain real deep-wave pressure so wave 10,000 needs a grown build');
+for(let t=1;t<=30;t++)assert(hooks.outerDepthPressure(t,10000)>=1.3,'Every tier gains real deep-wave pressure toward wave 10,000 ('+t+')');
+for(let t=1;t<30;t++)assert(hooks.tierThreat(t+1)*hooks.outerDepthPressure(t+1,10000)>hooks.tierThreat(t)*hooks.outerDepthPressure(t,10000),'Wave 10,000 gets harder with every tier ('+t+')');
 for(let t=2;t<=16;t++)assert(hooks.outerDepthPressure(t,5000)<hooks.outerDepthPressure(t,10000),'Pressure grows with depth in Tier '+t);
-assert(hooks.outerDepthPressure(30,10000)>=50,'Final tier gains meaningful deep-wave pressure');
+assert(hooks.tierThreat(30)*hooks.outerDepthPressure(30,10000)>hooks.tierThreat(16)*hooks.outerDepthPressure(16,10000)*20,'Final tier wave 10,000 is far beyond Tier XVI');
 assert(hooks.outerDepthPressure(30,20)===1,'Final-tier early waves remain approachable before deep-wave escalation');
 assert(hooks.dominionSeals()>=4,'Earned four-stage Dominion Crests contribute to account-wide Resonance');
 assert(hooks.dominionResonance()>0,'Every earned Dominion seal adds measurable universal damage');
@@ -564,4 +565,23 @@ assert.equal(p09.sovereignOaths.sovereignBlade,58,'Sovereign Oath cannot exceed 
 assert.equal(p09.sigils,spentFinal,'At max rank, Sovereign Oath cannot waste Sigils');
 assert(JSON.parse(storedSave).sovereignOaths.sovereignBlade===58,'Sovereign Oaths persist to the existing save');
 
+// Dec 2026 balance: battle speed cycles 1x/2x/3x; tier strength, deep pressure and the cost ramp.
+{
+ const sh=hooks,sr=sh.run(),savedPhase=sr.phase,savedSpeed=sr.speed,sp0=sh.p().training.power;
+ sr.phase='fighting';sr.speed=1;
+ const seen=[];for(let i=0;i<4;i++){sh.cycleBattleSpeed();seen.push(sr.speed);}
+ assert.deepEqual(seen,[2,3,1,2],'Battle speed cycles 1x -> 2x -> 3x -> 1x');
+ sr.speed=0;sh.cycleBattleSpeed();assert.equal(sr.speed,0,'Changing speed while paused does not resume');
+ for(let t=1;t<30;t++)assert(sh.tierThreat(t+1)>sh.tierThreat(t),'Enemy strength rises with every tier ('+t+')');
+ for(let t=1;t<=30;t++){
+  assert(sh.outerDepthPressure(t,100)===1,'No deep pressure at wave 100');
+  assert(sh.outerDepthPressure(t,500)<1.02,'Gate waves are effectively untouched by deep pressure');
+  assert(sh.outerDepthPressure(t,10000)>=sh.outerDepthPressure(t,5000),'Deep pressure never eases with depth');
+ }
+ const sp=sh.p();sp.training.power=0;const cheap=sh.trainQuote('power');
+ sp.training.power=1199;const capPrice=sh.trainQuote('power');
+ assert(cheap<=20,'Early Might ranks keep their old price');
+ assert(capPrice>1e8,'The last Might ranks are steep: builds keep growing for most of the game');
+ sp.training.power=sp0;sr.phase=savedPhase;sr.speed=savedSpeed;
+}
 console.log('PASS: 10,000-wave chronicle, 30 tiers, waystones, Ascension routes, balance limits, original research, Forge, Gear, legacy and save migration.');

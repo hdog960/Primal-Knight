@@ -182,8 +182,8 @@ const original=JSON.stringify(fp),quotes=fh.essencePriceLadder();
 assert(quotes&&quotes.paths.length===4,'All four real Training paths');
 assert.equal(quotes.balance,100);
 const model={power:[8,1.125,1200],haste:[8,1.155,500],fort:[10,1.12,1000],essence:[30,1.17,600]};
-const price=(id,lv)=>{const [base,mul]=model[id];
- return Math.floor(base*(1+lv*.075+lv*lv*.004)*Math.pow(1+(mul-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120)))};
+// The game's own rank price (includes the Dec 2026 cost ramp), never a copied formula.
+const price=(id,lv)=>{price.hooks=price.hooks||world(1).h;return price.hooks.trainCostAt(id,lv);};
 for(const q of quotes.paths){
  const expected=[price(q.id,0),price(q.id,1),price(q.id,2)];
  assert.deepEqual(Array.from(q.prices),expected,'Next three prices match independent original formula for '+q.id);

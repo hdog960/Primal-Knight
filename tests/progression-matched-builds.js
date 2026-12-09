@@ -58,7 +58,8 @@ const stages=[
   legacy:{siegebreaker:25,guardianOath:28,goldenTouch:30},
   ascension:{vanguard:24,bastion:24,sunder:16,epoch:16,volley:18},
   sovereignOaths:{sovereignBlade:12,sovereignAegis:9},duration:45},
- {id:'CREST PREPARED ENDGAME',tier:30,wave:10000,level:1000,rarity:8,plus:50,skill:5,
+ // Dec 2026: endgame = every capped upgrade at its cap (tools/progression-model.js stage 2).
+ {id:'CREST PREPARED ENDGAME',tier:30,wave:10000,level:1000,rarity:8,plus:50,skill:5,maxed:true,
   training:{power:1200,haste:500,fort:1000,crit:220,critDmg:500,pierce:250,regen:500,resist:200,multishot:40,range:350,boss:500,shock:150},
   stations:{ballista:80,thunder:80,cryo:80,gravity:80,midas:80},
   research:{calibration:15,masonry:16,attunement:12},
@@ -72,8 +73,10 @@ const stages=[
 stages.push({...stages[1],id:'FRONTIER MASTERY',wave:3000,duration:45});
 stages.push({...stages[2],id:'OUTER MASTERY',wave:5000,duration:45});
 stages.push({...stages[3],id:'ENDGAME BEFORE CRESTS',crests:false,duration:45});
+const progressionModel=require('../tools/progression-model.js');
 function prepare(h,stage,doctrine,passive){
  const p=h.p();
+ if(stage.maxed)progressionModel.applyStage(h,2,1);
  p.level=stage.level;
  p.combatDoctrine=doctrine;p.combatPassive=passive;
  Object.assign(p.training,stage.training);
@@ -174,8 +177,10 @@ const beforeCrests=rows.filter(x=>x.stage==='ENDGAME BEFORE CRESTS');
 const avgSeconds=items=>items.reduce((sum,x)=>sum+x.seconds,0)/items.length;
 assert.equal(crestPrepared.length,beforeCrests.length,'Crest comparison has equal paired builds and seeds');
 const crestTime=avgSeconds(crestPrepared),unpreparedTime=avgSeconds(beforeCrests);
-assert(crestTime<unpreparedTime*.9,
- 'Earned Dominion Crests must offer a measurable endgame combat-time advantage at identical training and gear');
+const clearsOf=items=>items.filter(x=>x.phase==='completed'||x.phase==='intermission').length;
+// Crests must matter: either they decide the fight (more clears) or they clear it measurably faster.
+assert(clearsOf(crestPrepared)>clearsOf(beforeCrests)||crestTime<unpreparedTime*.9,
+ 'Earned Dominion Crests must offer a measurable endgame advantage at identical training and gear');
 console.log('CREST ADVANTAGE AT MATCHED FULL OATHS: '+crestTime.toFixed(2)+'s with Crests vs '+
  unpreparedTime.toFixed(2)+'s without; both may still clear (this is NOT a crest-gate proof).');
 assert(totalCasts>0,'At least one realistic wave produces a real hero ability cast');

@@ -805,19 +805,16 @@ function dominionBonus(key){
  }
  return total;
 }
-// Dec 2026 deep-wave retune. Extra enemy pressure toward wave 10,000 in every tier, so the
-// build that clears a tier's final wave grows steadily with the tier: about 19% of the way from
-// a midgame build to a fully maxed one at Tier I, 56% at Tier XVI and 92% (with earned crests)
-// at Tier XXX (was 6%, 28% and 84%). Fitted with the real engine (tools/frontier-sweep.js), then smoothed. It scales
-// with the square of wave depth, so tier gates (waves 100-500) are effectively unchanged.
-const deepWavePressure=[8,6.5,5.8,5.3,5,5.2,5.8,6.3,6.5,7.2,8.5,9,10.5,12,12,13,6,5.5,4,2.8,2.8,2.6,2.2,2.3,1.8,1.85,1.9,2,1.7,1.6];
+// Dec 2026 deep waves: enemy pressure toward wave 10,000, one factor per tier (health, plus the
+// square root of it on armor and wall damage). Fitted with tools/progression-model.js against the
+// per-tier strength above so wave 10,000 needs a build rising from about 17% of the way from a
+// midgame build to maxed (Tier I) up to nearly maxed (Tier XXX). It grows with the square of
+// depth, so tier gates (waves 100-500) are almost untouched and difficulty only ever rises.
+const deepWavePressure=[4.79,4.21,3.97,4.0,4.11,4.63,5.26,5.68,6.35,7.24,8.32,9.99,11.6,12.1,11.8,11.3,11.1,11.3,10.6,8.84,7.19,5.53,4.21,3.43,2.78,2.32,2.15,1.99,1.66,1.4];
 function outerDepthPressure(tier,wave){
  const t=Math.max(1,Math.min(MAX_TIER,Number(tier)||1));
  const waveProgress=Math.max(0,Math.min(1,(wave-100)/9900));
- const deep=1+((deepWavePressure[t-1]||1)-1)*waveProgress*waveProgress;
- if(t<=16)return deep;
- const tierProgress=Math.min(1,(t-16)/14);
- return (1+64*Math.pow(tierProgress,1.65)*Math.pow(waveProgress,2))*deep;
+ return 1+((deepWavePressure[t-1]||1)-1)*waveProgress*waveProgress;
 }
 function dominionSeals(){
  return dominionTrials.reduce((sum,trial)=>sum+Math.min(4,Math.max(0,Number(p.dominionCrests?.[trial.tier])||0)),0);
@@ -844,7 +841,17 @@ function renderDominionArrivalNotice(tier=chosenTier){
   '</section>';
 }
 
-function tierThreat(tier){const t=Math.max(1,Math.min(MAX_TIER,Number(tier)||1));return 1+(t-1)*.64+(t>16?.12*Math.pow(t-16,1.6):0);}
+// Dec 2026 gate retune: per-tier enemy strength, applied to both enemy health and the damage
+// they deal to the wall. Fitted with tools/progression-model.js so every tier's gate wave is a
+// real test (the last 25 waves before it, back to back) for a steadily stronger build: Tiers
+// I-VII keep their early pace; from Tier VIII the needed build climbs to about 70% of the way
+// from midgame to maxed at Tier XXIX, leaving the last stretch for the 10,000-wave depths.
+// Health alone could not do this: late walls outlast unkillable enemies, so damage scales too.
+const tierStrength=[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.13,1.15,1.16,1.18,1.2,1.23,1.32,1.46,1.55,1.68,2.27,3.4,4.65,6.76,10.8,16.2,23.0,31.2,42.6,60.9,81.9,99.3,134.0];
+// Test-only: older First Watch feature fixtures replay the pre-Dec-2026 strength and prices.
+const legacyBalance=()=>typeof window!=='undefined'&&window.__PK_TEST__&&window.__PK_LEGACY_BALANCE__;
+function tierStrengthOf(tier){if(legacyBalance())return 1;return tierStrength[Math.max(1,Math.min(MAX_TIER,Math.round(Number(tier)||1)))-1]||1;}
+function tierThreat(tier){const t=Math.max(1,Math.min(MAX_TIER,Number(tier)||1));return (1+(t-1)*.64+(t>16?.12*Math.pow(t-16,1.6):0))*tierStrengthOf(t);}
 function tierReward(tier){const t=Math.max(1,Math.min(MAX_TIER,Number(tier)||1));return 1+(t-1)*.32+Math.max(0,t-16)*.055;}
 
 const waystonesAt=[100,250,500,1000,1500,2500,4000,6000,8000,9000];
@@ -3176,7 +3183,7 @@ function enterSiege(){
  const matchedPlan=siegePlanData.find(plan=>siegePlanStatus(plan.id).active);
  run.battlePlan=matchedPlan?matchedPlan.id:null;
  run.historyActive=true;run.historyStartTotals=earnedProgressTotals();renderSiegeReport();
- run.speed=storedSpeed===2?2:1;syncBattleControls();
+ run.speed=battleSpeedValue(storedSpeed);syncBattleControls();
  run.wave=startWaveForTier(chosenTier);run.tier=chosenTier;run.startWave=run.wave;run.explorationEnabled=scoutSignalsSelected;
  $('tierLobby').hidden=true;$('exitRunButton').hidden=false;$('startButton').hidden=true;
  const persisted=save();
@@ -3193,8 +3200,11 @@ function retreatFromSiege(){
  run.phase='ready';run.enemies=[];run.shots=[];save();showLobby(summary);refreshHUD();
 }
 function legacyCost(row){return Math.ceil(row[3]*(1+lr(row[0])*.35+Math.pow(lr(row[0]),1.35)*.26));}
-const lvlNeed=()=>Math.floor(65*Math.pow(p.level,1.34));const n=(obj,key)=>obj[key]||0;const skill=id=>n(p.skills,id);const station=id=>n(p.stations,id);const t=id=>n(p.training,id);const res=id=>n(p.research,id);const sup=id=>n(p.suppression,id);
-function xpAdd(amount){p.xp+=Math.floor(amount*(1+t('xp')*.025+skill('wisdom')*.07)*(1+Math.min(16,res('almanac'))*.015)*(1+dominionBonus('xp')));while(p.xp>=lvlNeed()){p.xp-=lvlNeed();p.level++;p.points+=2;notice('LEVEL UP! +2 SKILL POINTS');platformEvent('levelUp',{level:p.level});}}
+// Dec 2026: hero level caps at 1,000, and XP per level follows the same price ramp as upgrades
+// (midgame reference level 180), because XP income grows with depth and tier like every reward.
+const MAX_LEVEL=1000;
+const lvlNeed=()=>Math.floor(65*Math.pow(p.level,1.34)*costRamp('level',p.level,MAX_LEVEL));const n=(obj,key)=>obj[key]||0;const skill=id=>n(p.skills,id);const station=id=>n(p.stations,id);const t=id=>n(p.training,id);const res=id=>n(p.research,id);const sup=id=>n(p.suppression,id);
+function xpAdd(amount){p.xp+=Math.floor(amount*(1+t('xp')*.025+skill('wisdom')*.07)*(1+Math.min(16,res('almanac'))*.015)*(1+dominionBonus('xp')));while(p.level<MAX_LEVEL&&p.xp>=lvlNeed()){p.xp-=lvlNeed();p.level++;p.points+=2;notice('LEVEL UP! +2 SKILL POINTS');platformEvent('levelUp',{level:p.level});}if(p.level>=MAX_LEVEL)p.xp=0;}
 // Alpha 0.14.7: detect external changes on storage/foreground events as well
 // as during synchronous saves. Never mutate another session's primary bytes.
 function pauseForUnsafeSave(){
@@ -3350,10 +3360,27 @@ function passiveWallFactor(){return p.combatPassive==='sentinel'?1.25:p.combatPa
 function maxWall(){return Math.floor((1+ws('bastion')*.0075)*passiveWallFactor()*(145+12*t('fort'))*(1+skill('stone')*.08+skill('bulwark')*.15)*(1+gearStat('armor')*.06)*(1+lr('guardianOath')*.03)*(1+Math.min(16,res('masonry'))*.015)*(1+ascRank('bastion')*.07)*(1+dominionBonus('wall')+dominionSeals()*.01)*(1+oathRank('sovereignAegis')*.015)*(1+explorerSetStatus().wall)*(1+atlasSealBonus()));}
 function damage(){return (1+ws('might')*.0075)*(32+2*t('power')+p.level*.85)*(1+skill('aim')*.06)*(1+(gearStat('weapon')-1)*.22)*(1+Math.min(15,res('calibration'))*.01)*(1+ascRank('vanguard')*.06)*(1+ascRank('epoch')*.015*Math.sqrt(Math.max(1,run.wave)/100))*(1+dominionBonus('damage')+dominionResonance())*(1+oathRank('sovereignBlade')*.015)*(1+explorerSetStatus().damage)*(1+atlasSealBonus());}
 function attackInterval(){return Math.max(.22,.82/(1+Math.min(3,t('haste')*.025)+skill('quiver')*.05+(run.health<run.maxHealth*.3?skill('laststand')*.12:0)))*(run.heroChill>0?1.18:1);}
-function trainCost(row){let [id,, ,base,mul]=row;let lv=t(id);return Math.floor(base*(1+lv*.075+lv*lv*.004)*Math.pow(1+(mul-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120))); }
-function stationCost(row){let[id,,,,base,mul]=row;let lv=station(id);return Math.floor(base*(1+lv*.2+lv*lv*.04)*Math.pow(1.04,Math.min(lv,40))*Math.pow(1.015,Math.max(0,lv-40))*(1-Math.min(.42,res('discount')*.014))); }
-function researchCost(row,obj){let[id,,,base,mul]=row;let lv=n(obj,id);return Math.floor(base*(1+lv*.5+lv*lv*.15)*Math.pow(1.06+(mul-1)*.04,lv)); }
-function gearCost(g){return Math.floor((70+g.plus*38)*(1+g.rarity*.8)*Math.pow(1.22,g.plus)*(1-Math.min(.42,res('discount')*.014+skill('salvage')*.02)));}
+// Dec 2026 economy retune: upgrade prices ramp up along each upgrade's own path, measured
+// against a midgame reference rank (below). Rewards grow with depth and tier far faster than
+// the old price curves, so builds maxed out in a few dozen hours; the ramp spreads a build's
+// growth over most of the 1,250-hour target. Stage 0 = rank 0, 1 = the midgame rank, 2 = the cap.
+// Multipliers are 10^value at each knot, linear between. Calibrated with tools/progression-model.js
+// (the model's midgame build uses these same reference ranks). Sigil prices are untouched.
+const rampMidRanks={power:300,haste:170,fort:450,crit:110,critDmg:110,pierce:100,regen:100,resist:100,multishot:24,range:100,boss:100,shock:45,gold:150,essence:120,xp:120,loot:40,
+ ballista:20,thunder:10,cryo:10,gravity:10,midas:10,
+ calibration:10,masonry:10,attunement:6,interest:10,studies:10,bounties:10,distillation:6,almanac:6,discount:8,fusion:6,appraisal:6,excavation:10,gear:12,level:180};
+const costRampKnots=[[0,0],[.3,0],[.375,.08],[.525,1.34],[.7,1.73],[.9,2.45],[1.1,2.47],[1.3,2.81],[1.5,2.9],[1.7,3.25],[1.9,3.3],[2,3.35]];
+function costRampStage(id,rank,cap){const mid=Math.max(1,Math.min(cap,rampMidRanks[id]||cap*.3));return rank<=mid?rank/mid:1+(rank-mid)/Math.max(1,cap-mid);}
+function costRamp(id,rank,cap){
+ if(!(cap>0)||legacyBalance())return 1;
+ const st=costRampStage(id,rank,cap),k=costRampKnots;
+ for(let i=1;i<k.length;i++)if(st<=k[i][0]){const a=k[i-1],b=k[i],f=(st-a[0])/(b[0]-a[0]);return Math.pow(10,a[1]+(b[1]-a[1])*f);}
+ return Math.pow(10,k[k.length-1][1]);
+}
+function trainCost(row){return trainCostAt(row,t(row[0]));}
+function stationCost(row){let[id,,,,base,mul,cap]=row;let lv=station(id);return Math.floor(base*(1+lv*.2+lv*lv*.04)*Math.pow(1.04,Math.min(lv,40))*Math.pow(1.015,Math.max(0,lv-40))*(1-Math.min(.42,res('discount')*.014))*costRamp(id,lv,cap)); }
+function researchCost(row,obj){let[id,,,base,mul,cap]=row;let lv=n(obj,id);return Math.floor(base*(1+lv*.5+lv*lv*.15)*Math.pow(1.06+(mul-1)*.04,lv)*costRamp(id,lv,cap)); }
+function gearCost(g){return Math.floor((70+g.plus*38)*(1+g.rarity*.8)*Math.pow(1.22,g.plus)*(1-Math.min(.42,res('discount')*.014+skill('salvage')*.02))*costRamp('gear',g.plus,50));}
 function randomGear(forceRarity=null){
  const score=Math.random()+Math.min(.44,p.highestWave*.004)+res('excavation')*.007;
  let r=score>.995?5:score>.95?4:score>.85?3:score>.68?2:score>.43?1:0;
@@ -3748,7 +3775,7 @@ function tick(dt){
   if(e.isBoss&&['chapterBoss','commander'].includes(run.encounter?.kind)){
    run.bossEscapes=(run.bossEscapes||0)+1;
    notice('MAJOR BOSS BREACHED THE FORTRESS');
-  }let pressure=1+Math.min(2.4,run.breaches*(.015+.09*Math.min(1,run.wave/1000)));let attack=Math.ceil(pressure*(isSiegeBoss(e)?36:13)*(e.type==='siegebeast'?2.0*(e.crushSurge>0?1.18:1):e.type==='warlord'&&e.bossPhase===2?1.4:1)*(1+run.wave*.055)*(1+(run.tier-1)*.25)*(dominionTrial(run.tier)?.trait==='crushing'?1.22:1)*Math.sqrt(outerDepthPressure(run.tier,run.wave))*(1-Math.min(.5,sup('damage')*.007))*(1-Math.min(.35,t('resist')*.006+skill('ward')*.04))*(1-fortitudeBreachWard()));attack=Math.max(1,Math.ceil(attack*(p.combatPassive==='sentinel'?.8:1)));const hpBefore=run.health;run.health-=attack;sfx('wallHit');run.shakes=.18;float(750,450,'BREACH '+run.breaches+' · -'+attack+' WALL','#ff7777');effect(e.x,424,'#ff7361',11);if(skill('thorns'))run.health+=Math.min(attack*.3,skill('thorns')*1);
+  }let pressure=1+Math.min(2.4,run.breaches*(.015+.09*Math.min(1,run.wave/1000)));let attack=Math.ceil(pressure*(isSiegeBoss(e)?36:13)*(e.type==='siegebeast'?2.0*(e.crushSurge>0?1.18:1):e.type==='warlord'&&e.bossPhase===2?1.4:1)*(1+run.wave*.055)*(1+(run.tier-1)*.25)*tierStrengthOf(run.tier)*(dominionTrial(run.tier)?.trait==='crushing'?1.22:1)*Math.sqrt(outerDepthPressure(run.tier,run.wave))*(1-Math.min(.5,sup('damage')*.007))*(1-Math.min(.35,t('resist')*.006+skill('ward')*.04))*(1-fortitudeBreachWard()));attack=Math.max(1,Math.ceil(attack*(p.combatPassive==='sentinel'?.8:1)));const hpBefore=run.health;run.health-=attack;sfx('wallHit');run.shakes=.18;float(750,450,'BREACH '+run.breaches+' · -'+attack+' WALL','#ff7777');effect(e.x,424,'#ff7361',11);if(skill('thorns'))run.health+=Math.min(attack*.3,skill('thorns')*1);
   run.wallBreachDamage=(run.wallBreachDamage||0)+Math.max(0,Math.min(hpBefore,hpBefore-run.health));}}
  if(run.health<=0){run.health=0;run.phase='fallen';sfx('defeat');finishSiege('fallen');message('THE FORTRESS HAS FALLEN');notice('Tier '+roman(run.tier)+' · Wave '+run.wave+' • Permanent progress saved');save();showLobby('FORTRESS FALLEN · Tier '+roman(run.tier)+' · Reached Wave '+run.wave+' · Select a tier to fight again');refreshHUD();return;}
  advanceCombatDoctrine(dt);
@@ -5440,7 +5467,7 @@ function refreshHUD(){
  $('waveFill').style.width=(run.phase==='fighting'?100*run.kills/(run.total||1):run.phase==='intermission'?100:0)+'%';
  $('wallText').textContent=Math.ceil(run.health)+' / '+run.maxHealth;
  $('wallFill').style.width=(100*run.health/(run.maxHealth||1))+'%';
- $('heroTag').innerHTML='✦ LEVEL '+p.level+' <span>'+fmt(p.xp)+' / '+fmt(lvlNeed())+' XP</span>';
+ $('heroTag').innerHTML='✦ LEVEL '+p.level+' <span>'+(p.level>=MAX_LEVEL?'MAX LEVEL':fmt(p.xp)+' / '+fmt(lvlNeed())+' XP')+'</span>';
  refreshDoctrineHud();
  const next=nextMilestone(run.tier,run.wave);$('milestoneHint').textContent=next?'✦ NEXT MILESTONE · WAVE '+formatWave(next)+' · '+tierMilestone(run.tier,next).name:'✦ ALL MILESTONES CLEARED · PUSH YOUR RECORD';
  syncBattleControls();
@@ -5743,9 +5770,10 @@ function handleArmoryClick(target){
    p.gold-=gold;p.inventory.push(...items);lastGearSale=null;save();refreshHUD();renderPanel();notice('LAST SALE REVERSED');return;}
  if(target.dataset.action){const spent=currencySnapshot();action(target.dataset.action);if(currencySnapshot()<spent)sfx('purchase');return;}
 }
+// The one training price formula: every shop, planner and batch purchase prices ranks here.
 function trainCostAt(row,lv){
- const [id,,,base,mul]=row;
- return Math.floor(base*(1+lv*.075+lv*lv*.004)*Math.pow(1+(mul-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120)));
+ const [id,,,base,mul,cap]=row;
+ return Math.floor(base*(1+lv*.075+lv*lv*.004)*Math.pow(1+(mul-1)*.07,Math.min(lv,120))*Math.pow(1.002,Math.max(0,lv-120))*costRamp(id,lv,cap));
 }
 function trainBatchQuote(row,limit=10){
  let level=t(row[0]),remaining=p.essence,cost=0,count=0;
@@ -6634,7 +6662,7 @@ async function copyDeviceCheck(){
 const siegeActive=()=>run.phase==='fighting'||run.phase==='intermission';
 function syncBattleControls(){
  const paused=siegeActive()&&run.speed===0;
- const selected=paused?storedSpeed:(run.speed===2?2:1);
+ const selected=battleSpeedValue(paused?storedSpeed:run.speed);
  const speed=$('speedButton'),button=$('pauseButton'),status=$('battlePauseStatus');
  speed.textContent=selected+'×';
  speed.title=paused?'Resume speed: '+selected+'×':'Battle speed: '+selected+'×';
@@ -6658,12 +6686,16 @@ function syncBattleControls(){
    (siegeGuard.wall?' · 20% HP ALERT':'');
  }
 }
+// Battle speed cycles 1× → 2× → 3× → 1×. Speed only scales combat time; rewards are per wave.
+const BATTLE_SPEEDS=[1,2,3];
+function battleSpeedValue(v){return BATTLE_SPEEDS.includes(v)?v:1;}
+function nextBattleSpeed(v){const i=BATTLE_SPEEDS.indexOf(battleSpeedValue(v));return BATTLE_SPEEDS[(i+1)%BATTLE_SPEEDS.length];}
 function cycleBattleSpeed(){
  if(siegeActive()&&run.speed===0){
-  storedSpeed=storedSpeed===2?1:2;
+  storedSpeed=nextBattleSpeed(storedSpeed);
   notice('PAUSED · RESUME SPEED '+storedSpeed+'×');
  }else{
-  run.speed=run.speed===2?1:2;storedSpeed=run.speed;
+  run.speed=nextBattleSpeed(run.speed);storedSpeed=run.speed;
   notice('BATTLE SPEED '+run.speed+'×');
  }
  syncBattleControls();
@@ -6675,7 +6707,7 @@ function toggleBattlePause(){
   syncBattleControls();return true;
  }
  if(run.speed){storedSpeed=run.speed;run.speed=0;notice('BATTLE PAUSED');}
- else{run.speed=storedSpeed===2?2:1;run.guardReason='';notice('BATTLE RESUMED · '+run.speed+'×');}
+ else{run.speed=battleSpeedValue(storedSpeed);run.guardReason='';notice('BATTLE RESUMED · '+run.speed+'×');}
  syncBattleControls();
  return run.speed===0;
 }
@@ -6685,7 +6717,9 @@ function pauseBattleInBackground(){
 }
 function loop(tm){
  const dt=clamp(((tm-(loop.last||tm))/1000),0,.05);
- loop.last=tm;tick(dt);
+ loop.last=tm;
+ // At 3× run two half-steps so a combat step stays within the 2× maximum (no tunnelling).
+ if(run.speed===3){tick(dt/2);tick(dt/2);}else tick(dt);
  const interval=drawInterval();
  let painted=false;
  if(Number.isFinite(interval)&&(loop.lastDraw===undefined||tm-loop.lastDraw>=interval-.5)){
@@ -7125,5 +7159,5 @@ function trainQuote(id){const row=training.find(x=>x[0]===id);return row&&t(id)<
 function stationQuote(id){const row=stationData.find(x=>x[0]===id);return row&&station(id)<row[6]?stationCost(row):null;}
 function researchQuote(id){const row=research.find(x=>x[0]===id);return row&&res(id)<row[5]?researchCost(row,p.research):null;}
 reconcileTierGates();
-const recoveredKeepsakes=reconcileMilestoneKeepsakes(),recoveredSeals=reconcileAtlasSeals();if(saveRecoveryStatus==='recovered'||recoveredKeepsakes||recoveredSeals)save();resetDeviceCheck();initRun();syncBattleControls();syncClarityLens();refreshHUD();showLobby();if(window.__PK_TEST__)window.__PK_TEST_TOOLS__={reconcileTierGates,workshopQuote,workshopData,trainQuote,stationQuote,researchQuote,saveWriteIssue:()=>saveWriteIssue,saveWriteBlocked:()=>saveWriteBlocked,saveRecoveryStatus:()=>saveRecoveryStatus,portableBackupFormat,newerCharacterSave,createVerifiedBackup,inspectBackupImport,backupImportSummary,renderPortableBackupPanel,earnedWaystones,nearestEarnedWaystone,selectEarnedWaystone,focusUnclaimedMilestone,renderWaystoneNavigator,resetWaystoneNavigation,selectedWaystoneWave:()=>selectedWaystoneWave,selectedMilestoneTarget:()=>selectedMilestoneTarget,siegeGuardKey,siegeGuard, siegeGuardSettings,setSiegeGuardOption,siegeGuardWaveRest,pauseForSiegeGuard,tick,bossTelegraph,syncBattleControls,cycleBattleSpeed,toggleBattlePause,pauseBattleInBackground,hasImportRecovery,validateProgressBackup,restoreProgressBackup,undoProgressImport,safetyBackupKey,siegeHistoryLimit,safeHistoryCount,earnedProgressTotals,normalizeSiegeHistory,siegeHistoryForTier,renderSiegeHistory,siegePlanData,siegePlanStatus,applySiegePlan,renderSiegePlans,breachResponseLedger,renderBreachResponseLedger,wavePressureSnapshot,startWavePressure,captureWavePressure,normalizeWavePressureSamples,wavePressureLedger,renderWavePressureLedger,battlePlanLedger,renderBattlePlanLedger,focusStances,focusStanceKey,normalizeFocusStance,selectedFocusStance:()=>selectedFocusStance,setFocusStance,renderFocusStances,focusTargetScore,enemyFocusOrder,recordFocusRedirect,recoveryCheckpointKey,recoveryCadence,recoveryDigest,parseCharacterRaw,readRecoveryCheckpoint,saveRecoverySummary,restoreVerifiedCheckpoint,renderSaveRecoveryPanel,damagedOriginalKey,damagedOriginalRaw,verifyPrimaryContinuity,onCharacterStorageChange,save,completeWave,beginWave,enterSiege,showLobby,retreatFromSiege,buildSiegeReport,renderSiegeReport,finishSiege,siegeReport:()=>lastSiegeReport,run:()=>run,p:()=>p,renderTierLobby,renderPanel,renderHeroHall,openTab,action,factionWarCouncil,trainingCouncil,warCouncilFit,warCouncilPlan,applyWarCouncil,renderWarCouncil,doctrineTacticModes,normalizeDoctrineTactic,chooseDoctrineTactic,doctrineTacticAssessment,doctrineCanCastNow,doctrineTacticEligible,renderDoctrineTactics,warChestOffers,purchaseWarChest,renderWarChest,fortitudeBreachWard,firstWatchHorizon,renderFirstWatchHorizon,firstWatchFrontiers,renderFirstWatchFrontiers,expeditionReadiness,renderExpeditionReadiness,longMarchLedger,renderLongMarchLedger,marchBuildAudit,renderMarchBuildAudit,essencePriceLadder,renderEssencePriceLadder,veteranWatchStrategy,renderVeteranWatchStrategy,veteranWatchEnvelope,renderVeteranWatchEnvelope,veteranClearRoutes,renderVeteranClearRoutes,recentVeteranRouteEvidence,veteranPioneerSweep,renderVeteranPioneerSweep,setVeteranRouteOrder,veteranRouteOrder:()=>veteranRouteOrder,setVeteranEnvelopePercent,veteranEnvelopePercent:()=>veteranEnvelopePercent,selectFrontierTier,outerFrontierTargets,renderOuterFrontierNavigator,outerDominionArrivalFactor,renderDominionArrivalNotice,spawnEnemy,prosperityInvestments,prosperityLedgerQuote,purchaseProsperityLedgerRank,renderProsperityLedger,breakthroughRallyQuote,purchaseBreakthroughRallyRank,renderBreakthroughRally,firstWatchInvestmentPaths,firstWatchInvestmentQuote,renderFirstWatchInvestmentPaths,purchaseFirstWatchInvestmentRank,councilTrainingOffers,purchaseCouncilTraining,renderCouncilQuartermaster,councilRecoveryAdvice,renderCouncilRecovery,combatPassiveData,passiveTrait,chooseCombatPassive,combatLoadoutNames,normalizeCombatLoadouts,saveCombatLoadout,loadoutReadiness,applyCombatLoadout,renderCombatLoadouts,combatDoctrineData,chosenDoctrine,chooseCombatDoctrine,doctrineCooldown,castCombatDoctrine,advanceCombatDoctrine,refreshDoctrineHud,awardFirstWatch,renderFirstWatch,earlyWatchChapters,storeEarnedRune,storeEarnedGear,claimPendingGear,gearSellPrice,completeGearSale,renderArmoryDrawer,isProtectedExplorerHeirloom,isProtectedMilestoneKeepsake,isProtectedEchoSignet,echoReturnWave,echoReturnEnemies,echoReturn,echoReturnEligible,activeEchoReturn,awardEchoReturn,atlasSealObjectiveCount,atlasSealBonusPerRealm,atlasSealBanner,atlasSealProgress,atlasSealEligible,atlasSealCount,atlasSealBonus,reconcileAtlasSeals,awardAtlasSeals,startWaveForTier,echoStartSelected:()=>echoStartSelected,keepsakeWaves,milestoneKeepsake,reconcileMilestoneKeepsakes,canSellGear,maxWall,damage,socketValue,xpAdd,researchCost,randomGear,tierMilestone,tierMilestones,tierAdvanceWave,oathRank,oathCost,oathUnlocked,sigilMilestoneAmount,sigilLedgerSummary,renderSigilLedger,encounterDirector,encounterUnit,lostSignalWaves,lostSignal,lostSignalGuardians,cartographerRouteWaves,cartographerOath,activeCartographerOath,awardCartographerOath,explorerSetStatus,explorerSetLabel,activeLostSignal,awardLostSignal,renderLostSignalLedger,scoutSignalsSelected:()=>scoutSignalsSelected,setScoutSignalsSelected:v=>(scoutSignalsSelected=!!v),scoutRouteWaystone,scoutRouteOptions,selectedScoutRoute,selectScoutRoute,renderScoutRoutebook,selectedScoutRouteId:()=>selectedScoutRouteId,territoryVanguards,territoryVanguard,hasNativeVanguard,nativeMarchOrders,nativeMarchOrder,nativeMarchPosition,formationPosition,activeEncounterThreat,frontlineBreachRisk,frontlineFocus:()=>frontlineFocus,castFocus:()=>castFocus,castFocusKind:()=>castFocusKind,castFocusActive,castFocusColors,specialistTelegraph,currentSpecialistAlert,renderEncounterIntel,renderSiegeCodex,refreshHUD,advanceBattleVisuals,drawInterval,visualQualityProfiles,visualQualityKey,clarityLensKey,clarityLensEnabled:()=>clarityLensEnabled,setClarityLens,toggleClarityLens,syncClarityLens,visualQualityMode:()=>visualQuality,setVisualQuality,effectiveVisualHz,territoryWeatherCount,renderVisualSettings,toggleDeviceCheck,sampleDeviceCheck,deviceCheckMode,deviceCheckReport,deviceEnduranceProgress,deviceEnduranceStatus,recordDeviceEnduranceCheckpoint,restartDeviceEndurance,deviceCheckSnapshot:()=>deviceCheckState,copyDeviceCheck,battlefieldSnapshotName,shareBattlefieldFrame,battlefieldComparisonName,buildBattlefieldComparison,shareBattlefieldComparison,territoryVistas,territoryVista,drawTerritoryAtmosphere,territoryWeatherSignature,terrainBiomes,terrainColors,terrainRelicMotifs,terrainSceneSvg,territorySceneImage,territoryLore,territoryBossStaging,bossStageTemplates,bossStageEdges,heraldrySigils,fortressHeraldrySvg,fortressHeraldryImage,renderWorldAtlas,openWorldAtlas,closeWorldAtlas,stepWorldAtlas,toggleAtlasComparison,toggleAtlasZoom,atlasBossStageSvg,chooseAtlasBossStyle,toggleAtlasBossPhase,atlasWeatherSvg,toggleAtlasWeather,atlasWeatherSnapshot:()=>({enabled:atlasWeatherOn,tier:atlasCurrentTier}),atlasExportFilename,paintAtlasExport,shareAtlasArtwork,atlasBossSnapshot:()=>({style:atlasBossStyle,phase:atlasBossPhase,tier:atlasCurrentTier}),atlasPointerDown,atlasPointerMove,atlasPointerUp,atlasPointerCancel,updateTerritoryPreview,visibleTerritoryTier,collectAliveSorted,sortedRenderEnemies,sortedTargetEnemies,renderScratch:()=>renderEnemyScratch,targetScratch:()=>targetEnemyScratch,draw,loop,encounterKnowledgeBonus,encounterAdvice,allowedSpecialist,healShamanAllies,nearestShockTarget,shoot,recordShotTrail,shieldAuraReduction,thornWardReduction,rallyAuraFactor,threatPriority,chapterChallenge,relicChallenge,awardRelicChallenge,claimPendingRelics,attackInterval,encounterSpecialBonus,isSiegeBoss,sapperBlastDamage,specialEnemyMotion,bossCounterplay,specialistCast,specialistCounterplay,awardChapterChallenge,dominionTrial,dominionBonus,dominionSeals,dominionResonance,tierThreat,outerDepthPressure,tierReward,renderFirstWatch,renderDominionPreview,earlyWatchChapters,waveThreat,waveArmor,enemySpeedFactor,waveEnemyCount,waystoneForTier,ascCost,ascUnlocked,projectileCount,spawnEnemy,hurt,tick,rewardMilestone};requestAnimationFrame(loop);
+const recoveredKeepsakes=reconcileMilestoneKeepsakes(),recoveredSeals=reconcileAtlasSeals();if(saveRecoveryStatus==='recovered'||recoveredKeepsakes||recoveredSeals)save();resetDeviceCheck();initRun();syncBattleControls();syncClarityLens();refreshHUD();showLobby();if(window.__PK_TEST__)window.__PK_TEST_TOOLS__={trainCostAt:(id,rank)=>{const row=training.find(r=>r[0]===id);return row?trainCostAt(row,rank):null;},costRamp,tierStrengthOf,reconcileTierGates,workshopQuote,workshopData,trainQuote,stationQuote,researchQuote,saveWriteIssue:()=>saveWriteIssue,saveWriteBlocked:()=>saveWriteBlocked,saveRecoveryStatus:()=>saveRecoveryStatus,portableBackupFormat,newerCharacterSave,createVerifiedBackup,inspectBackupImport,backupImportSummary,renderPortableBackupPanel,earnedWaystones,nearestEarnedWaystone,selectEarnedWaystone,focusUnclaimedMilestone,renderWaystoneNavigator,resetWaystoneNavigation,selectedWaystoneWave:()=>selectedWaystoneWave,selectedMilestoneTarget:()=>selectedMilestoneTarget,siegeGuardKey,siegeGuard, siegeGuardSettings,setSiegeGuardOption,siegeGuardWaveRest,pauseForSiegeGuard,tick,bossTelegraph,syncBattleControls,cycleBattleSpeed,toggleBattlePause,pauseBattleInBackground,hasImportRecovery,validateProgressBackup,restoreProgressBackup,undoProgressImport,safetyBackupKey,siegeHistoryLimit,safeHistoryCount,earnedProgressTotals,normalizeSiegeHistory,siegeHistoryForTier,renderSiegeHistory,siegePlanData,siegePlanStatus,applySiegePlan,renderSiegePlans,breachResponseLedger,renderBreachResponseLedger,wavePressureSnapshot,startWavePressure,captureWavePressure,normalizeWavePressureSamples,wavePressureLedger,renderWavePressureLedger,battlePlanLedger,renderBattlePlanLedger,focusStances,focusStanceKey,normalizeFocusStance,selectedFocusStance:()=>selectedFocusStance,setFocusStance,renderFocusStances,focusTargetScore,enemyFocusOrder,recordFocusRedirect,recoveryCheckpointKey,recoveryCadence,recoveryDigest,parseCharacterRaw,readRecoveryCheckpoint,saveRecoverySummary,restoreVerifiedCheckpoint,renderSaveRecoveryPanel,damagedOriginalKey,damagedOriginalRaw,verifyPrimaryContinuity,onCharacterStorageChange,save,completeWave,beginWave,enterSiege,showLobby,retreatFromSiege,buildSiegeReport,renderSiegeReport,finishSiege,siegeReport:()=>lastSiegeReport,run:()=>run,p:()=>p,renderTierLobby,renderPanel,renderHeroHall,openTab,action,factionWarCouncil,trainingCouncil,warCouncilFit,warCouncilPlan,applyWarCouncil,renderWarCouncil,doctrineTacticModes,normalizeDoctrineTactic,chooseDoctrineTactic,doctrineTacticAssessment,doctrineCanCastNow,doctrineTacticEligible,renderDoctrineTactics,warChestOffers,purchaseWarChest,renderWarChest,fortitudeBreachWard,firstWatchHorizon,renderFirstWatchHorizon,firstWatchFrontiers,renderFirstWatchFrontiers,expeditionReadiness,renderExpeditionReadiness,longMarchLedger,renderLongMarchLedger,marchBuildAudit,renderMarchBuildAudit,essencePriceLadder,renderEssencePriceLadder,veteranWatchStrategy,renderVeteranWatchStrategy,veteranWatchEnvelope,renderVeteranWatchEnvelope,veteranClearRoutes,renderVeteranClearRoutes,recentVeteranRouteEvidence,veteranPioneerSweep,renderVeteranPioneerSweep,setVeteranRouteOrder,veteranRouteOrder:()=>veteranRouteOrder,setVeteranEnvelopePercent,veteranEnvelopePercent:()=>veteranEnvelopePercent,selectFrontierTier,outerFrontierTargets,renderOuterFrontierNavigator,outerDominionArrivalFactor,renderDominionArrivalNotice,spawnEnemy,prosperityInvestments,prosperityLedgerQuote,purchaseProsperityLedgerRank,renderProsperityLedger,breakthroughRallyQuote,purchaseBreakthroughRallyRank,renderBreakthroughRally,firstWatchInvestmentPaths,firstWatchInvestmentQuote,renderFirstWatchInvestmentPaths,purchaseFirstWatchInvestmentRank,councilTrainingOffers,purchaseCouncilTraining,renderCouncilQuartermaster,councilRecoveryAdvice,renderCouncilRecovery,combatPassiveData,passiveTrait,chooseCombatPassive,combatLoadoutNames,normalizeCombatLoadouts,saveCombatLoadout,loadoutReadiness,applyCombatLoadout,renderCombatLoadouts,combatDoctrineData,chosenDoctrine,chooseCombatDoctrine,doctrineCooldown,castCombatDoctrine,advanceCombatDoctrine,refreshDoctrineHud,awardFirstWatch,renderFirstWatch,earlyWatchChapters,storeEarnedRune,storeEarnedGear,claimPendingGear,gearSellPrice,completeGearSale,renderArmoryDrawer,isProtectedExplorerHeirloom,isProtectedMilestoneKeepsake,isProtectedEchoSignet,echoReturnWave,echoReturnEnemies,echoReturn,echoReturnEligible,activeEchoReturn,awardEchoReturn,atlasSealObjectiveCount,atlasSealBonusPerRealm,atlasSealBanner,atlasSealProgress,atlasSealEligible,atlasSealCount,atlasSealBonus,reconcileAtlasSeals,awardAtlasSeals,startWaveForTier,echoStartSelected:()=>echoStartSelected,keepsakeWaves,milestoneKeepsake,reconcileMilestoneKeepsakes,canSellGear,maxWall,damage,socketValue,xpAdd,researchCost,randomGear,tierMilestone,tierMilestones,tierAdvanceWave,oathRank,oathCost,oathUnlocked,sigilMilestoneAmount,sigilLedgerSummary,renderSigilLedger,encounterDirector,encounterUnit,lostSignalWaves,lostSignal,lostSignalGuardians,cartographerRouteWaves,cartographerOath,activeCartographerOath,awardCartographerOath,explorerSetStatus,explorerSetLabel,activeLostSignal,awardLostSignal,renderLostSignalLedger,scoutSignalsSelected:()=>scoutSignalsSelected,setScoutSignalsSelected:v=>(scoutSignalsSelected=!!v),scoutRouteWaystone,scoutRouteOptions,selectedScoutRoute,selectScoutRoute,renderScoutRoutebook,selectedScoutRouteId:()=>selectedScoutRouteId,territoryVanguards,territoryVanguard,hasNativeVanguard,nativeMarchOrders,nativeMarchOrder,nativeMarchPosition,formationPosition,activeEncounterThreat,frontlineBreachRisk,frontlineFocus:()=>frontlineFocus,castFocus:()=>castFocus,castFocusKind:()=>castFocusKind,castFocusActive,castFocusColors,specialistTelegraph,currentSpecialistAlert,renderEncounterIntel,renderSiegeCodex,refreshHUD,advanceBattleVisuals,drawInterval,visualQualityProfiles,visualQualityKey,clarityLensKey,clarityLensEnabled:()=>clarityLensEnabled,setClarityLens,toggleClarityLens,syncClarityLens,visualQualityMode:()=>visualQuality,setVisualQuality,effectiveVisualHz,territoryWeatherCount,renderVisualSettings,toggleDeviceCheck,sampleDeviceCheck,deviceCheckMode,deviceCheckReport,deviceEnduranceProgress,deviceEnduranceStatus,recordDeviceEnduranceCheckpoint,restartDeviceEndurance,deviceCheckSnapshot:()=>deviceCheckState,copyDeviceCheck,battlefieldSnapshotName,shareBattlefieldFrame,battlefieldComparisonName,buildBattlefieldComparison,shareBattlefieldComparison,territoryVistas,territoryVista,drawTerritoryAtmosphere,territoryWeatherSignature,terrainBiomes,terrainColors,terrainRelicMotifs,terrainSceneSvg,territorySceneImage,territoryLore,territoryBossStaging,bossStageTemplates,bossStageEdges,heraldrySigils,fortressHeraldrySvg,fortressHeraldryImage,renderWorldAtlas,openWorldAtlas,closeWorldAtlas,stepWorldAtlas,toggleAtlasComparison,toggleAtlasZoom,atlasBossStageSvg,chooseAtlasBossStyle,toggleAtlasBossPhase,atlasWeatherSvg,toggleAtlasWeather,atlasWeatherSnapshot:()=>({enabled:atlasWeatherOn,tier:atlasCurrentTier}),atlasExportFilename,paintAtlasExport,shareAtlasArtwork,atlasBossSnapshot:()=>({style:atlasBossStyle,phase:atlasBossPhase,tier:atlasCurrentTier}),atlasPointerDown,atlasPointerMove,atlasPointerUp,atlasPointerCancel,updateTerritoryPreview,visibleTerritoryTier,collectAliveSorted,sortedRenderEnemies,sortedTargetEnemies,renderScratch:()=>renderEnemyScratch,targetScratch:()=>targetEnemyScratch,draw,loop,encounterKnowledgeBonus,encounterAdvice,allowedSpecialist,healShamanAllies,nearestShockTarget,shoot,recordShotTrail,shieldAuraReduction,thornWardReduction,rallyAuraFactor,threatPriority,chapterChallenge,relicChallenge,awardRelicChallenge,claimPendingRelics,attackInterval,encounterSpecialBonus,isSiegeBoss,sapperBlastDamage,specialEnemyMotion,bossCounterplay,specialistCast,specialistCounterplay,awardChapterChallenge,dominionTrial,dominionBonus,dominionSeals,dominionResonance,tierThreat,outerDepthPressure,tierReward,renderFirstWatch,renderDominionPreview,earlyWatchChapters,waveThreat,waveArmor,enemySpeedFactor,waveEnemyCount,waystoneForTier,ascCost,ascUnlocked,projectileCount,spawnEnemy,hurt,tick,rewardMilestone};requestAnimationFrame(loop);
 })();

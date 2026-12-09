@@ -85,7 +85,7 @@ while (p.battleSeconds < limit) {
   if (!h.enterSiege()) { console.error('could not enter siege'); break; }
   r.speed = Number(process.env.PK_SPEED || 1); // keep 1×: battle time is counted unscaled
   let ticks = 0;
-  while (r.phase !== 'fallen' && r.phase !== 'ready' && ticks < 36000 && p.battleSeconds - startSec < 60 * Number(process.env.PK_SIEGE_CAP_MIN || 30)) {
+  while (r.phase !== 'fallen' && r.phase !== 'ready' && ticks < 1200 * Number(process.env.PK_SIEGE_CAP_MIN || 30) && p.battleSeconds - startSec < 60 * Number(process.env.PK_SIEGE_CAP_MIN || 30)) {
     if (r.phase === 'intermission' && p.points > 0) spendAll();
     h.tick(0.05); ticks++;
   }
