@@ -62,6 +62,14 @@ ships to players.
   dispatches `pk:<name>` DOM events. Station/hero shots are drawn from painted launch
   points via `paintedLaunchPoint()` (visual only).
 
+- Save & Sync (Settings, `renderSaveTransferPanel()`): a transfer code is the verified backup,
+  deflated and base64url'd as `PKSAVE1-z…` (`encodeTransferCode`/`decodeTransferCode`; loads go through
+  `inspectBackupImport` + `applyInspectedImport`, same preview and recovery copy as a file import).
+  Cloud sync (`cloudSync`, `cloudDecision`) runs only when `PKPlatform.cloud` exists (native iCloud
+  key-value store, `plugins.CloudSave`); on the web it is off. Rules: push when only this device changed,
+  pull when only the cloud did (never mid-siege), ask when both did (including a fresh install meeting
+  an existing cloud save). Failures never touch the local save. `tests/cloud-save.js` covers it.
+
 ## Balance notes
 
 - Tier gates: `tierAdvanceWaves` in game.js (Tier I 100, +50 per tier to 500, then 500).

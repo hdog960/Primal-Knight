@@ -269,6 +269,132 @@ function inspectBackupImport(payload){
  }
  return {data:candidate,format,summary:backupImportSummary(candidate,format)};
 }
+
+/* Dec 2026 — moving and syncing saves.
+   Transfer code: the verified backup (above), compressed and written as one line of text, so a
+   save can travel through the share sheet (AirDrop, Messages, Notes) without a server. Loading
+   one runs the same checksum, preview and confirmation as a backup file.
+   Cloud sync: the native iPhone app provides window.PKPlatform.cloud (iCloud: get/put of the
+   verified backup text). On the website there is none and sync stays off. Sync never replaces a
+   save silently when both copies changed: the player chooses. */
+const transferPrefix='PKSAVE1-';
+function bytesToBase64Url(bytes){let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function base64UrlToBytes(text){const b=text.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(b+'==='.slice((b.length+3)%4));const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
+async function streamBytes(bytes,stream){const res=new Response(new Blob([bytes]).stream().pipeThrough(stream));return new Uint8Array(await res.arrayBuffer());}
+async function encodeTransferCode(data=p){
+ const bytes=new TextEncoder().encode(JSON.stringify(createVerifiedBackup(data)));
+ if(typeof CompressionStream==='function'){
+  try{return transferPrefix+'z'+bytesToBase64Url(await streamBytes(bytes,new CompressionStream('deflate-raw')));}catch{}
+ }
+ return transferPrefix+'r'+bytesToBase64Url(bytes);
+}
+async function decodeTransferCode(text){
+ const match=String(text||'').replace(/\s+/g,'').match(/PKSAVE1-([zr])([A-Za-z0-9_-]+)/);
+ if(!match)throw Error('No Primal Knight transfer code found');
+ if(match[2].length>4*1024*1024)throw Error('Transfer code too large');
+ let bytes=base64UrlToBytes(match[2]);
+ if(match[1]==='z'){
+  if(typeof DecompressionStream!=='function')throw Error('This browser cannot open compressed codes; update iOS');
+  bytes=await streamBytes(bytes,new DecompressionStream('deflate-raw'));
+ }
+ return inspectBackupImport(JSON.parse(new TextDecoder().decode(bytes)));
+}
+function applyInspectedImport(inspected,message){
+ restoreProgressBackup(inspected.data,true);
+ initRun();run.speed=1;storedSpeed=1;syncBattleControls();
+ showLobby();refreshHUD();renderPanel();notice(message||'SAVE RESTORED · RECOVERY COPY STORED');
+}
+let transferCodeText='',transferPasteOpen=false,transferBusy=false;
+
+// ---- cloud sync -----------------------------------------------------------------------
+const cloudKey='primal_knight_cloud_v1';
+let cloudState={status:'off',lastSyncAt:0,error:'',conflict:null};
+let cloudTimer=0,cloudInFlight=false,cloudPendingPull=null;
+function cloudAdapter(){
+ const c=typeof window!=='undefined'&&window.PKPlatform&&window.PKPlatform.cloud;
+ return c&&typeof c.get==='function'&&typeof c.put==='function'?c:null;
+}
+function cloudMeta(){try{return JSON.parse(localStorage.getItem(cloudKey)||'{}')||{};}catch{return {};}}
+function cloudMetaSet(meta){try{localStorage.setItem(cloudKey,JSON.stringify(meta));}catch{}}
+function cloudProgress(obj){
+ const best=Object.values(obj.bestByTier||{}).reduce((a,b)=>a+(Number(b)||0),0);
+ return {tier:Number(obj.unlockedTier)||1,level:Number(obj.level)||1,best,milestones:Object.values(obj.milestones||{}).filter(Boolean).length};
+}
+// Pure decision: what to do with the local and cloud copies, given the digest both shared at the
+// last successful sync. Only one side changed: follow it. Both changed: the player decides.
+function cloudDecision(localDigest,remoteDigest,lastDigest){
+ if(!remoteDigest)return 'push';
+ if(remoteDigest===localDigest)return 'same';
+ if(lastDigest&&localDigest===lastDigest)return 'pull';
+ if(lastDigest&&remoteDigest===lastDigest)return 'push';
+ return 'conflict';
+}
+async function cloudSync(reason='auto'){
+ const cloud=cloudAdapter();
+ if(!cloud){cloudState.status='off';return 'off';}
+ if(cloudInFlight||saveWriteBlocked)return 'busy';
+ cloudInFlight=true;cloudState.status='syncing';
+ try{
+  save();
+  const local=createVerifiedBackup();
+  const remoteRaw=await cloud.get();
+  let remote=null,remoteInspected=null;
+  if(remoteRaw){remote=JSON.parse(remoteRaw);remoteInspected=inspectBackupImport(remote);}
+  const meta=cloudMeta(),decision=cloudDecision(local.digest,remote&&remote.digest,meta.lastDigest);
+  if(decision==='push'){await cloud.put(JSON.stringify(local));cloudMetaSet({lastDigest:local.digest,lastSyncAt:Date.now()});}
+  else if(decision==='same')cloudMetaSet({lastDigest:local.digest,lastSyncAt:Date.now()});
+  else if(decision==='pull'){
+   if(siegeActive()){cloudPendingPull=remoteInspected;cloudState.status='waiting';cloudInFlight=false;return 'deferred';}
+   applyInspectedImport(remoteInspected,'ICLOUD SAVE LOADED · RECOVERY COPY STORED');
+   cloudMetaSet({lastDigest:remote.digest,lastSyncAt:Date.now()});
+  }else{cloudState.conflict={local:cloudProgress(p),remote:cloudProgress(remoteInspected.data),inspected:remoteInspected,remoteDigest:remote.digest};cloudState.status='conflict';cloudInFlight=false;if(tab==='settings')renderPanel();notice('ICLOUD SAVE DIFFERS · CHOOSE IN SETTINGS');return 'conflict';}
+  cloudState={status:'idle',lastSyncAt:Date.now(),error:'',conflict:null};
+  return decision;
+ }catch(error){cloudState.status='error';cloudState.error=String(error&&error.message||error).slice(0,120);return 'error';}
+ finally{cloudInFlight=false;}
+}
+async function cloudResolve(choice){
+ const c=cloudState.conflict,cloud=cloudAdapter();if(!c||!cloud)return;
+ if(choice==='remote'){
+  if(!confirm(c.inspected.summary))return;
+  applyInspectedImport(c.inspected,'ICLOUD SAVE LOADED · RECOVERY COPY STORED');
+  cloudMetaSet({lastDigest:c.remoteDigest,lastSyncAt:Date.now()});
+ }else{
+  const local=createVerifiedBackup();await cloud.put(JSON.stringify(local));
+  cloudMetaSet({lastDigest:local.digest,lastSyncAt:Date.now()});
+ }
+ cloudState={status:'idle',lastSyncAt:Date.now(),error:'',conflict:null};renderPanel();
+}
+// A sync shortly after every save (at most once a minute), when the app returns to the
+// foreground, and once a siege ends (a cloud save that arrived mid-siege is applied then).
+function scheduleCloudSync(delay=60000){if(!cloudAdapter()||cloudTimer)return;cloudTimer=setTimeout(()=>{cloudTimer=0;cloudSync('timer');},delay);}
+function renderSaveTransferPanel(){
+ const cloud=cloudAdapter(),ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago';};
+ let cloudLine;
+ if(!cloud)cloudLine='Automatic iCloud backup arrives with the App Store version. Until then your save lives only on this device: send yourself a transfer code now and then to keep a safe copy.';
+ else if(cloudState.status==='conflict')cloudLine='This device and iCloud both changed since the last sync. Choose which save to keep.';
+ else if(cloudState.status==='error')cloudLine='iCloud sync failed: '+cloudState.error+'. Your save on this device is unchanged.';
+ else if(cloudState.status==='waiting')cloudLine='A newer iCloud save will load when this siege ends.';
+ else cloudLine=(cloud.name||'iCloud')+' sync is on'+(cloudMeta().lastSyncAt?' · last synced '+ago(cloudMeta().lastSyncAt):'')+'.';
+ let html='<section class="save-transfer-panel" role="group" aria-label="Move and back up your save">'+
+  '<strong>✦ SAVE &amp; SYNC</strong><p>'+cloudLine+'</p>';
+ if(cloud&&cloudState.status==='conflict'&&cloudState.conflict){
+  const c=cloudState.conflict,line=x=>'Tier '+x.tier+' · Level '+x.level+' · '+x.milestones+' milestones';
+  html+='<div class="save-conflict"><span>THIS DEVICE · '+line(c.local)+'</span><span>ICLOUD · '+line(c.remote)+'</span></div>'+
+   '<div class="save-transfer-actions"><button class="wide-btn" data-action="cloudKeepLocal">KEEP THIS DEVICE</button><button class="wide-btn" data-action="cloudUseRemote">USE ICLOUD SAVE</button></div>';
+ }else if(cloud)html+='<div class="save-transfer-actions"><button class="wide-btn" data-action="cloudSyncNow"'+(cloudInFlight?' disabled':'')+'>SYNC NOW</button></div>';
+ html+='<div class="save-transfer-actions"><button class="wide-btn" data-action="transferSend"'+(saveWriteBlocked||transferBusy?' disabled':'')+'>SEND SAVE TO ANOTHER DEVICE</button>'+
+  '<button class="wide-btn" data-action="transferOpen">LOAD SAVE FROM ANOTHER DEVICE</button></div>';
+ if(transferCodeText)html+='<label class="transfer-box"><span>YOUR TRANSFER CODE · '+transferCodeText.length.toLocaleString()+' CHARACTERS</span>'+
+  '<textarea readonly rows="3" id="transferCodeOut" aria-label="Transfer code">'+transferCodeText+'</textarea>'+
+  '<div class="save-transfer-actions"><button class="wide-btn" data-action="transferShare">SHARE</button><button class="wide-btn" data-action="transferCopy">COPY</button></div>'+
+  '<small>Open Primal Knight on the other device, choose LOAD SAVE FROM ANOTHER DEVICE and paste this code. It is a snapshot: progress after now is not in it.</small></label>';
+ if(transferPasteOpen)html+='<label class="transfer-box"><span>PASTE A TRANSFER CODE</span>'+
+  '<textarea rows="3" id="transferCodeIn" placeholder="PKSAVE1-…" aria-label="Paste transfer code"></textarea>'+
+  '<div class="save-transfer-actions"><button class="wide-btn" data-action="transferApply">LOAD THIS SAVE</button><button class="wide-btn" data-action="transferCancel">CANCEL</button></div>'+
+  '<small>You will see both saves and confirm before anything is replaced. A recovery copy of this device’s save is kept.</small></label>';
+ return html+'</section>';
+}
 function renderPortableBackupPanel(){
  return '<section class="portable-backup-panel" role="group" aria-label="Verified portable save backup">'+
   '<strong>✦ VERIFIED PORTABLE BACKUP</strong><p>Download a second copy with a checksum. On import, the game checks it before asking permission to replace your hero. Existing plain JSON backups still work. Neither backup format includes device-only visual or Siege Guard preferences.</p>'+
@@ -2317,6 +2443,8 @@ function buildSiegeReport(reason){
   doctrineCastReasons:{...(run.doctrineCastReasons||{})}};
 }
 function finishSiege(reason){
+ // A cloud save that arrived mid-siege, or this siege's progress, syncs once the siege is over.
+ if(typeof setTimeout==='function')setTimeout(()=>{cloudPendingPull=null;cloudSync('siege-end');},400);
  // Record an unfinished real wave on defeat or active retreat, never on lobby/intermission.
  if(run.phase==='fighting'||run.phase==='fallen')captureWavePressure(reason==='retreated'?'retreated':'fallen');
  lastSiegeReport=buildSiegeReport(reason);
@@ -3291,7 +3419,7 @@ function save(){
  recoveryWrites++;
  if(!readRecoveryCheckpoint()&&recoveryWrites===1)
   recoverySnapshotFailed=!writeRecoveryCheckpoint(serialized);
- platformEvent('saved',{raw:serialized});
+ platformEvent('saved',{raw:serialized});scheduleCloudSync();
  return true;
 }
 function saveRecoverySummary(){
@@ -6113,6 +6241,7 @@ function renderPanel(){
  if(tab==='settings'){
   html+=highlight('Your progress stays yours','Your save stays on this device. Export a copy before clearing browser data.','✦');
   html+=renderSaveRecoveryPanel();
+  html+=renderSaveTransferPanel();
   html+=renderPortableBackupPanel();
   html+=renderSiegeHistory();
   html+=renderAudioSettings();
@@ -6133,9 +6262,7 @@ function renderPanel(){
    if(file.size>10*1024*1024)throw Error('Backup file too large');
    const inspected=inspectBackupImport(JSON.parse(await file.text()));
    if(!confirm(inspected.summary))return;
-   restoreProgressBackup(inspected.data,true);
-   initRun();run.speed=1;storedSpeed=1;syncBattleControls();
-   showLobby();refreshHUD();renderPanel();notice('SAVE RESTORED · RECOVERY COPY STORED');
+   applyInspectedImport(inspected);
   }catch(error){notice(saveRecoveryStatus==='write-failed'?'IMPORT FAILED · STORAGE ROLLBACK UNVERIFIED · EXPORT BACKUP':'IMPORT FAILED · ORIGINAL SAVE RESTORED OR UNCHANGED');}
  };
 }
@@ -6261,6 +6388,37 @@ function action(text){let[type,id]=text.split(':');if(type==='train'){let row=tr
  else if(type==='battleCompare'){shareBattlefieldComparison();return;}
  else if(type==='deviceCheck'){toggleDeviceCheck();renderPanel();return;}
  else if(type==='save'){notice(save()?'PROGRESS SAVED':'SAVE FAILED · EXPORT A BACKUP')}
+ else if(type==='transferSend'){
+  transferBusy=true;transferPasteOpen=false;renderPanel();
+  encodeTransferCode().then(code=>{transferCodeText=code;transferBusy=false;renderPanel();notice('TRANSFER CODE READY');})
+   .catch(()=>{transferBusy=false;renderPanel();notice('COULD NOT CREATE A TRANSFER CODE · SAVE UNCHANGED');});
+  return;
+ }
+ else if(type==='transferShare'){
+  if(transferCodeText&&navigator.share)navigator.share({title:'Primal Knight save',text:transferCodeText}).catch(()=>{});
+  else if(transferCodeText)action('transferCopy');
+  return;
+ }
+ else if(type==='transferCopy'){
+  const done=()=>notice('TRANSFER CODE COPIED');
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(transferCodeText).then(done,()=>{$('transferCodeOut')?.select?.();notice('SELECT THE CODE AND COPY IT');});
+  else{$('transferCodeOut')?.select?.();notice('SELECT THE CODE AND COPY IT');}
+  return;
+ }
+ else if(type==='transferOpen'){transferPasteOpen=true;transferCodeText='';renderPanel();setTimeout(()=>$('transferCodeIn')?.focus?.(),50);return;}
+ else if(type==='transferCancel'){transferPasteOpen=false;renderPanel();return;}
+ else if(type==='transferApply'){
+  const text=$('transferCodeIn')?.value||'';
+  decodeTransferCode(text).then(inspected=>{
+   if(!confirm(inspected.summary))return;
+   transferPasteOpen=false;applyInspectedImport(inspected,'SAVE LOADED FROM TRANSFER CODE · RECOVERY COPY STORED');
+  }).catch(error=>notice(saveRecoveryStatus==='write-failed'?'LOAD FAILED · STORAGE ROLLBACK UNVERIFIED · EXPORT BACKUP':
+   /No Primal Knight/.test(error.message)?'THAT IS NOT A PRIMAL KNIGHT TRANSFER CODE':'TRANSFER CODE DAMAGED OR INCOMPLETE · SAVE UNCHANGED'));
+  return;
+ }
+ else if(type==='cloudSyncNow'){cloudSync('manual').then(r=>{renderPanel();notice(r==='error'?'ICLOUD SYNC FAILED · SAVE UNCHANGED':r==='conflict'?'CHOOSE WHICH SAVE TO KEEP':'ICLOUD SYNCED');});renderPanel();return;}
+ else if(type==='cloudKeepLocal'){cloudResolve('local').then(()=>notice('THIS DEVICE SAVED TO ICLOUD'));return;}
+ else if(type==='cloudUseRemote'){cloudResolve('remote');return;}
  else if(type==='exportVerified'){
   try{
    const contents=JSON.stringify(createVerifiedBackup(),null,2);
@@ -7030,9 +7188,11 @@ window.addEventListener('storage',onCharacterStorageChange);
 // Some Safari/Home Screen switches miss storage events; revalidate on return.
 window.addEventListener('pageshow',()=>verifyPrimaryContinuity());
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden)pauseBattleInBackground();
- else verifyPrimaryContinuity();
+ if(document.hidden){pauseBattleInBackground();cloudSync('hidden');}
+ else{verifyPrimaryContinuity();cloudSync('resume');}
 });
+// First cloud sync shortly after launch (native app only; a no-op on the website).
+if(typeof window!=='undefined'&&!window.__PK_TEST__&&typeof setTimeout==='function')setTimeout(()=>cloudSync('launch'),2500);
 // Home Screen auto-update (index.html) asks whether a siege is running before reloading,
 // and saves first. Never reload mid-siege: an active run is not part of the save.
 /* Dec 2026 — first-time guided tour. Two lobby steps, then six steps in the first siege
@@ -7159,5 +7319,5 @@ function trainQuote(id){const row=training.find(x=>x[0]===id);return row&&t(id)<
 function stationQuote(id){const row=stationData.find(x=>x[0]===id);return row&&station(id)<row[6]?stationCost(row):null;}
 function researchQuote(id){const row=research.find(x=>x[0]===id);return row&&res(id)<row[5]?researchCost(row,p.research):null;}
 reconcileTierGates();
-const recoveredKeepsakes=reconcileMilestoneKeepsakes(),recoveredSeals=reconcileAtlasSeals();if(saveRecoveryStatus==='recovered'||recoveredKeepsakes||recoveredSeals)save();resetDeviceCheck();initRun();syncBattleControls();syncClarityLens();refreshHUD();showLobby();if(window.__PK_TEST__)window.__PK_TEST_TOOLS__={trainCostAt:(id,rank)=>{const row=training.find(r=>r[0]===id);return row?trainCostAt(row,rank):null;},costRamp,tierStrengthOf,reconcileTierGates,workshopQuote,workshopData,trainQuote,stationQuote,researchQuote,saveWriteIssue:()=>saveWriteIssue,saveWriteBlocked:()=>saveWriteBlocked,saveRecoveryStatus:()=>saveRecoveryStatus,portableBackupFormat,newerCharacterSave,createVerifiedBackup,inspectBackupImport,backupImportSummary,renderPortableBackupPanel,earnedWaystones,nearestEarnedWaystone,selectEarnedWaystone,focusUnclaimedMilestone,renderWaystoneNavigator,resetWaystoneNavigation,selectedWaystoneWave:()=>selectedWaystoneWave,selectedMilestoneTarget:()=>selectedMilestoneTarget,siegeGuardKey,siegeGuard, siegeGuardSettings,setSiegeGuardOption,siegeGuardWaveRest,pauseForSiegeGuard,tick,bossTelegraph,syncBattleControls,cycleBattleSpeed,toggleBattlePause,pauseBattleInBackground,hasImportRecovery,validateProgressBackup,restoreProgressBackup,undoProgressImport,safetyBackupKey,siegeHistoryLimit,safeHistoryCount,earnedProgressTotals,normalizeSiegeHistory,siegeHistoryForTier,renderSiegeHistory,siegePlanData,siegePlanStatus,applySiegePlan,renderSiegePlans,breachResponseLedger,renderBreachResponseLedger,wavePressureSnapshot,startWavePressure,captureWavePressure,normalizeWavePressureSamples,wavePressureLedger,renderWavePressureLedger,battlePlanLedger,renderBattlePlanLedger,focusStances,focusStanceKey,normalizeFocusStance,selectedFocusStance:()=>selectedFocusStance,setFocusStance,renderFocusStances,focusTargetScore,enemyFocusOrder,recordFocusRedirect,recoveryCheckpointKey,recoveryCadence,recoveryDigest,parseCharacterRaw,readRecoveryCheckpoint,saveRecoverySummary,restoreVerifiedCheckpoint,renderSaveRecoveryPanel,damagedOriginalKey,damagedOriginalRaw,verifyPrimaryContinuity,onCharacterStorageChange,save,completeWave,beginWave,enterSiege,showLobby,retreatFromSiege,buildSiegeReport,renderSiegeReport,finishSiege,siegeReport:()=>lastSiegeReport,run:()=>run,p:()=>p,renderTierLobby,renderPanel,renderHeroHall,openTab,action,factionWarCouncil,trainingCouncil,warCouncilFit,warCouncilPlan,applyWarCouncil,renderWarCouncil,doctrineTacticModes,normalizeDoctrineTactic,chooseDoctrineTactic,doctrineTacticAssessment,doctrineCanCastNow,doctrineTacticEligible,renderDoctrineTactics,warChestOffers,purchaseWarChest,renderWarChest,fortitudeBreachWard,firstWatchHorizon,renderFirstWatchHorizon,firstWatchFrontiers,renderFirstWatchFrontiers,expeditionReadiness,renderExpeditionReadiness,longMarchLedger,renderLongMarchLedger,marchBuildAudit,renderMarchBuildAudit,essencePriceLadder,renderEssencePriceLadder,veteranWatchStrategy,renderVeteranWatchStrategy,veteranWatchEnvelope,renderVeteranWatchEnvelope,veteranClearRoutes,renderVeteranClearRoutes,recentVeteranRouteEvidence,veteranPioneerSweep,renderVeteranPioneerSweep,setVeteranRouteOrder,veteranRouteOrder:()=>veteranRouteOrder,setVeteranEnvelopePercent,veteranEnvelopePercent:()=>veteranEnvelopePercent,selectFrontierTier,outerFrontierTargets,renderOuterFrontierNavigator,outerDominionArrivalFactor,renderDominionArrivalNotice,spawnEnemy,prosperityInvestments,prosperityLedgerQuote,purchaseProsperityLedgerRank,renderProsperityLedger,breakthroughRallyQuote,purchaseBreakthroughRallyRank,renderBreakthroughRally,firstWatchInvestmentPaths,firstWatchInvestmentQuote,renderFirstWatchInvestmentPaths,purchaseFirstWatchInvestmentRank,councilTrainingOffers,purchaseCouncilTraining,renderCouncilQuartermaster,councilRecoveryAdvice,renderCouncilRecovery,combatPassiveData,passiveTrait,chooseCombatPassive,combatLoadoutNames,normalizeCombatLoadouts,saveCombatLoadout,loadoutReadiness,applyCombatLoadout,renderCombatLoadouts,combatDoctrineData,chosenDoctrine,chooseCombatDoctrine,doctrineCooldown,castCombatDoctrine,advanceCombatDoctrine,refreshDoctrineHud,awardFirstWatch,renderFirstWatch,earlyWatchChapters,storeEarnedRune,storeEarnedGear,claimPendingGear,gearSellPrice,completeGearSale,renderArmoryDrawer,isProtectedExplorerHeirloom,isProtectedMilestoneKeepsake,isProtectedEchoSignet,echoReturnWave,echoReturnEnemies,echoReturn,echoReturnEligible,activeEchoReturn,awardEchoReturn,atlasSealObjectiveCount,atlasSealBonusPerRealm,atlasSealBanner,atlasSealProgress,atlasSealEligible,atlasSealCount,atlasSealBonus,reconcileAtlasSeals,awardAtlasSeals,startWaveForTier,echoStartSelected:()=>echoStartSelected,keepsakeWaves,milestoneKeepsake,reconcileMilestoneKeepsakes,canSellGear,maxWall,damage,socketValue,xpAdd,researchCost,randomGear,tierMilestone,tierMilestones,tierAdvanceWave,oathRank,oathCost,oathUnlocked,sigilMilestoneAmount,sigilLedgerSummary,renderSigilLedger,encounterDirector,encounterUnit,lostSignalWaves,lostSignal,lostSignalGuardians,cartographerRouteWaves,cartographerOath,activeCartographerOath,awardCartographerOath,explorerSetStatus,explorerSetLabel,activeLostSignal,awardLostSignal,renderLostSignalLedger,scoutSignalsSelected:()=>scoutSignalsSelected,setScoutSignalsSelected:v=>(scoutSignalsSelected=!!v),scoutRouteWaystone,scoutRouteOptions,selectedScoutRoute,selectScoutRoute,renderScoutRoutebook,selectedScoutRouteId:()=>selectedScoutRouteId,territoryVanguards,territoryVanguard,hasNativeVanguard,nativeMarchOrders,nativeMarchOrder,nativeMarchPosition,formationPosition,activeEncounterThreat,frontlineBreachRisk,frontlineFocus:()=>frontlineFocus,castFocus:()=>castFocus,castFocusKind:()=>castFocusKind,castFocusActive,castFocusColors,specialistTelegraph,currentSpecialistAlert,renderEncounterIntel,renderSiegeCodex,refreshHUD,advanceBattleVisuals,drawInterval,visualQualityProfiles,visualQualityKey,clarityLensKey,clarityLensEnabled:()=>clarityLensEnabled,setClarityLens,toggleClarityLens,syncClarityLens,visualQualityMode:()=>visualQuality,setVisualQuality,effectiveVisualHz,territoryWeatherCount,renderVisualSettings,toggleDeviceCheck,sampleDeviceCheck,deviceCheckMode,deviceCheckReport,deviceEnduranceProgress,deviceEnduranceStatus,recordDeviceEnduranceCheckpoint,restartDeviceEndurance,deviceCheckSnapshot:()=>deviceCheckState,copyDeviceCheck,battlefieldSnapshotName,shareBattlefieldFrame,battlefieldComparisonName,buildBattlefieldComparison,shareBattlefieldComparison,territoryVistas,territoryVista,drawTerritoryAtmosphere,territoryWeatherSignature,terrainBiomes,terrainColors,terrainRelicMotifs,terrainSceneSvg,territorySceneImage,territoryLore,territoryBossStaging,bossStageTemplates,bossStageEdges,heraldrySigils,fortressHeraldrySvg,fortressHeraldryImage,renderWorldAtlas,openWorldAtlas,closeWorldAtlas,stepWorldAtlas,toggleAtlasComparison,toggleAtlasZoom,atlasBossStageSvg,chooseAtlasBossStyle,toggleAtlasBossPhase,atlasWeatherSvg,toggleAtlasWeather,atlasWeatherSnapshot:()=>({enabled:atlasWeatherOn,tier:atlasCurrentTier}),atlasExportFilename,paintAtlasExport,shareAtlasArtwork,atlasBossSnapshot:()=>({style:atlasBossStyle,phase:atlasBossPhase,tier:atlasCurrentTier}),atlasPointerDown,atlasPointerMove,atlasPointerUp,atlasPointerCancel,updateTerritoryPreview,visibleTerritoryTier,collectAliveSorted,sortedRenderEnemies,sortedTargetEnemies,renderScratch:()=>renderEnemyScratch,targetScratch:()=>targetEnemyScratch,draw,loop,encounterKnowledgeBonus,encounterAdvice,allowedSpecialist,healShamanAllies,nearestShockTarget,shoot,recordShotTrail,shieldAuraReduction,thornWardReduction,rallyAuraFactor,threatPriority,chapterChallenge,relicChallenge,awardRelicChallenge,claimPendingRelics,attackInterval,encounterSpecialBonus,isSiegeBoss,sapperBlastDamage,specialEnemyMotion,bossCounterplay,specialistCast,specialistCounterplay,awardChapterChallenge,dominionTrial,dominionBonus,dominionSeals,dominionResonance,tierThreat,outerDepthPressure,tierReward,renderFirstWatch,renderDominionPreview,earlyWatchChapters,waveThreat,waveArmor,enemySpeedFactor,waveEnemyCount,waystoneForTier,ascCost,ascUnlocked,projectileCount,spawnEnemy,hurt,tick,rewardMilestone};requestAnimationFrame(loop);
+const recoveredKeepsakes=reconcileMilestoneKeepsakes(),recoveredSeals=reconcileAtlasSeals();if(saveRecoveryStatus==='recovered'||recoveredKeepsakes||recoveredSeals)save();resetDeviceCheck();initRun();syncBattleControls();syncClarityLens();refreshHUD();showLobby();if(window.__PK_TEST__)window.__PK_TEST_TOOLS__={encodeTransferCode,decodeTransferCode,cloudDecision,cloudSync,cloudResolve,cloudState:()=>cloudState,renderSaveTransferPanel,setRunPhase:v=>{run.phase=v;},trainCostAt:(id,rank)=>{const row=training.find(r=>r[0]===id);return row?trainCostAt(row,rank):null;},costRamp,tierStrengthOf,reconcileTierGates,workshopQuote,workshopData,trainQuote,stationQuote,researchQuote,saveWriteIssue:()=>saveWriteIssue,saveWriteBlocked:()=>saveWriteBlocked,saveRecoveryStatus:()=>saveRecoveryStatus,portableBackupFormat,newerCharacterSave,createVerifiedBackup,inspectBackupImport,backupImportSummary,renderPortableBackupPanel,earnedWaystones,nearestEarnedWaystone,selectEarnedWaystone,focusUnclaimedMilestone,renderWaystoneNavigator,resetWaystoneNavigation,selectedWaystoneWave:()=>selectedWaystoneWave,selectedMilestoneTarget:()=>selectedMilestoneTarget,siegeGuardKey,siegeGuard, siegeGuardSettings,setSiegeGuardOption,siegeGuardWaveRest,pauseForSiegeGuard,tick,bossTelegraph,syncBattleControls,cycleBattleSpeed,toggleBattlePause,pauseBattleInBackground,hasImportRecovery,validateProgressBackup,restoreProgressBackup,undoProgressImport,safetyBackupKey,siegeHistoryLimit,safeHistoryCount,earnedProgressTotals,normalizeSiegeHistory,siegeHistoryForTier,renderSiegeHistory,siegePlanData,siegePlanStatus,applySiegePlan,renderSiegePlans,breachResponseLedger,renderBreachResponseLedger,wavePressureSnapshot,startWavePressure,captureWavePressure,normalizeWavePressureSamples,wavePressureLedger,renderWavePressureLedger,battlePlanLedger,renderBattlePlanLedger,focusStances,focusStanceKey,normalizeFocusStance,selectedFocusStance:()=>selectedFocusStance,setFocusStance,renderFocusStances,focusTargetScore,enemyFocusOrder,recordFocusRedirect,recoveryCheckpointKey,recoveryCadence,recoveryDigest,parseCharacterRaw,readRecoveryCheckpoint,saveRecoverySummary,restoreVerifiedCheckpoint,renderSaveRecoveryPanel,damagedOriginalKey,damagedOriginalRaw,verifyPrimaryContinuity,onCharacterStorageChange,save,completeWave,beginWave,enterSiege,showLobby,retreatFromSiege,buildSiegeReport,renderSiegeReport,finishSiege,siegeReport:()=>lastSiegeReport,run:()=>run,p:()=>p,renderTierLobby,renderPanel,renderHeroHall,openTab,action,factionWarCouncil,trainingCouncil,warCouncilFit,warCouncilPlan,applyWarCouncil,renderWarCouncil,doctrineTacticModes,normalizeDoctrineTactic,chooseDoctrineTactic,doctrineTacticAssessment,doctrineCanCastNow,doctrineTacticEligible,renderDoctrineTactics,warChestOffers,purchaseWarChest,renderWarChest,fortitudeBreachWard,firstWatchHorizon,renderFirstWatchHorizon,firstWatchFrontiers,renderFirstWatchFrontiers,expeditionReadiness,renderExpeditionReadiness,longMarchLedger,renderLongMarchLedger,marchBuildAudit,renderMarchBuildAudit,essencePriceLadder,renderEssencePriceLadder,veteranWatchStrategy,renderVeteranWatchStrategy,veteranWatchEnvelope,renderVeteranWatchEnvelope,veteranClearRoutes,renderVeteranClearRoutes,recentVeteranRouteEvidence,veteranPioneerSweep,renderVeteranPioneerSweep,setVeteranRouteOrder,veteranRouteOrder:()=>veteranRouteOrder,setVeteranEnvelopePercent,veteranEnvelopePercent:()=>veteranEnvelopePercent,selectFrontierTier,outerFrontierTargets,renderOuterFrontierNavigator,outerDominionArrivalFactor,renderDominionArrivalNotice,spawnEnemy,prosperityInvestments,prosperityLedgerQuote,purchaseProsperityLedgerRank,renderProsperityLedger,breakthroughRallyQuote,purchaseBreakthroughRallyRank,renderBreakthroughRally,firstWatchInvestmentPaths,firstWatchInvestmentQuote,renderFirstWatchInvestmentPaths,purchaseFirstWatchInvestmentRank,councilTrainingOffers,purchaseCouncilTraining,renderCouncilQuartermaster,councilRecoveryAdvice,renderCouncilRecovery,combatPassiveData,passiveTrait,chooseCombatPassive,combatLoadoutNames,normalizeCombatLoadouts,saveCombatLoadout,loadoutReadiness,applyCombatLoadout,renderCombatLoadouts,combatDoctrineData,chosenDoctrine,chooseCombatDoctrine,doctrineCooldown,castCombatDoctrine,advanceCombatDoctrine,refreshDoctrineHud,awardFirstWatch,renderFirstWatch,earlyWatchChapters,storeEarnedRune,storeEarnedGear,claimPendingGear,gearSellPrice,completeGearSale,renderArmoryDrawer,isProtectedExplorerHeirloom,isProtectedMilestoneKeepsake,isProtectedEchoSignet,echoReturnWave,echoReturnEnemies,echoReturn,echoReturnEligible,activeEchoReturn,awardEchoReturn,atlasSealObjectiveCount,atlasSealBonusPerRealm,atlasSealBanner,atlasSealProgress,atlasSealEligible,atlasSealCount,atlasSealBonus,reconcileAtlasSeals,awardAtlasSeals,startWaveForTier,echoStartSelected:()=>echoStartSelected,keepsakeWaves,milestoneKeepsake,reconcileMilestoneKeepsakes,canSellGear,maxWall,damage,socketValue,xpAdd,researchCost,randomGear,tierMilestone,tierMilestones,tierAdvanceWave,oathRank,oathCost,oathUnlocked,sigilMilestoneAmount,sigilLedgerSummary,renderSigilLedger,encounterDirector,encounterUnit,lostSignalWaves,lostSignal,lostSignalGuardians,cartographerRouteWaves,cartographerOath,activeCartographerOath,awardCartographerOath,explorerSetStatus,explorerSetLabel,activeLostSignal,awardLostSignal,renderLostSignalLedger,scoutSignalsSelected:()=>scoutSignalsSelected,setScoutSignalsSelected:v=>(scoutSignalsSelected=!!v),scoutRouteWaystone,scoutRouteOptions,selectedScoutRoute,selectScoutRoute,renderScoutRoutebook,selectedScoutRouteId:()=>selectedScoutRouteId,territoryVanguards,territoryVanguard,hasNativeVanguard,nativeMarchOrders,nativeMarchOrder,nativeMarchPosition,formationPosition,activeEncounterThreat,frontlineBreachRisk,frontlineFocus:()=>frontlineFocus,castFocus:()=>castFocus,castFocusKind:()=>castFocusKind,castFocusActive,castFocusColors,specialistTelegraph,currentSpecialistAlert,renderEncounterIntel,renderSiegeCodex,refreshHUD,advanceBattleVisuals,drawInterval,visualQualityProfiles,visualQualityKey,clarityLensKey,clarityLensEnabled:()=>clarityLensEnabled,setClarityLens,toggleClarityLens,syncClarityLens,visualQualityMode:()=>visualQuality,setVisualQuality,effectiveVisualHz,territoryWeatherCount,renderVisualSettings,toggleDeviceCheck,sampleDeviceCheck,deviceCheckMode,deviceCheckReport,deviceEnduranceProgress,deviceEnduranceStatus,recordDeviceEnduranceCheckpoint,restartDeviceEndurance,deviceCheckSnapshot:()=>deviceCheckState,copyDeviceCheck,battlefieldSnapshotName,shareBattlefieldFrame,battlefieldComparisonName,buildBattlefieldComparison,shareBattlefieldComparison,territoryVistas,territoryVista,drawTerritoryAtmosphere,territoryWeatherSignature,terrainBiomes,terrainColors,terrainRelicMotifs,terrainSceneSvg,territorySceneImage,territoryLore,territoryBossStaging,bossStageTemplates,bossStageEdges,heraldrySigils,fortressHeraldrySvg,fortressHeraldryImage,renderWorldAtlas,openWorldAtlas,closeWorldAtlas,stepWorldAtlas,toggleAtlasComparison,toggleAtlasZoom,atlasBossStageSvg,chooseAtlasBossStyle,toggleAtlasBossPhase,atlasWeatherSvg,toggleAtlasWeather,atlasWeatherSnapshot:()=>({enabled:atlasWeatherOn,tier:atlasCurrentTier}),atlasExportFilename,paintAtlasExport,shareAtlasArtwork,atlasBossSnapshot:()=>({style:atlasBossStyle,phase:atlasBossPhase,tier:atlasCurrentTier}),atlasPointerDown,atlasPointerMove,atlasPointerUp,atlasPointerCancel,updateTerritoryPreview,visibleTerritoryTier,collectAliveSorted,sortedRenderEnemies,sortedTargetEnemies,renderScratch:()=>renderEnemyScratch,targetScratch:()=>targetEnemyScratch,draw,loop,encounterKnowledgeBonus,encounterAdvice,allowedSpecialist,healShamanAllies,nearestShockTarget,shoot,recordShotTrail,shieldAuraReduction,thornWardReduction,rallyAuraFactor,threatPriority,chapterChallenge,relicChallenge,awardRelicChallenge,claimPendingRelics,attackInterval,encounterSpecialBonus,isSiegeBoss,sapperBlastDamage,specialEnemyMotion,bossCounterplay,specialistCast,specialistCounterplay,awardChapterChallenge,dominionTrial,dominionBonus,dominionSeals,dominionResonance,tierThreat,outerDepthPressure,tierReward,renderFirstWatch,renderDominionPreview,earlyWatchChapters,waveThreat,waveArmor,enemySpeedFactor,waveEnemyCount,waystoneForTier,ascCost,ascUnlocked,projectileCount,spawnEnemy,hurt,tick,rewardMilestone};requestAnimationFrame(loop);
 })();

@@ -3804,3 +3804,20 @@
 @media (prefers-reduced-motion:reduce){.coach-hole,.coach-card{transition:none}.coach[data-tap="1"] .coach-hole{animation:none}}
 /* The tour pauses the siege itself; keep the battlefield visible under its spotlight. */
 body.coach-active #battlePauseStatus{display:none!important}
+
+/* Save & Sync (transfer codes; iCloud in the native app). Matches the verified backup panel. */
+.save-transfer-panel{margin:13px 0;padding:15px 16px;border:1px solid rgba(192,158,99,.48);
+ border-radius:11px;background:linear-gradient(135deg,rgba(27,44,48,.97),rgba(17,31,43,.98));color:#e9e1d0}
+.save-transfer-panel>strong{display:block;color:#edd097;font-size:.85rem;letter-spacing:.06em}
+.save-transfer-panel p{font-size:.8rem;line-height:1.5;color:#c3d6d1;margin:9px 0 13px}
+.save-transfer-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.save-transfer-actions .wide-btn{min-height:45px;margin:0}
+.save-transfer-actions .wide-btn:disabled{opacity:.5;cursor:not-allowed}
+.transfer-box{display:block;margin-top:12px}
+.transfer-box>span{display:block;font:800 11px Arial,sans-serif;letter-spacing:.08em;color:#d9b977;margin-bottom:6px}
+.transfer-box textarea{width:100%;box-sizing:border-box;min-height:74px;padding:8px;border:1px solid #5b6f6c;border-radius:4px;
+ background:#0b1114;color:#dfe9e6;font:12px/1.35 ui-monospace,Menlo,monospace;word-break:break-all;resize:vertical}
+.transfer-box small{display:block;margin-top:4px;font-size:.72rem;line-height:1.45;color:#9fb3ae}
+.save-conflict{display:grid;gap:6px;margin:6px 0 4px}
+.save-conflict span{display:block;padding:8px 10px;border:1px solid #5b6f6c;border-radius:4px;font:700 12px Arial,sans-serif;color:#e8dcc2;background:#121b1e}
+@media (max-width:380px){.save-transfer-actions{grid-template-columns:1fr}}

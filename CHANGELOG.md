@@ -2,6 +2,10 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-09 (save & sync)
+- Settings → Save & Sync: send your save to another device as a transfer code (share sheet or copy), and load one by pasting it. You see both saves before anything is replaced, and the old save is kept as a recovery copy.
+- iCloud sync is built in and switches on in the App Store version: it uploads your progress, picks up progress from your other devices between sieges, and asks you to choose when both devices changed.
+
 ## 2026-12-09 (balance)
 - **3× battle speed.** The speed button now cycles 1× → 2× → 3×.
 - **Tier gates are real tests.** From Tier VIII on, each tier's enemies hit harder and take more to bring down, so unlocking the next tier needs a stronger build every time. Tiers I–VII keep their pace.

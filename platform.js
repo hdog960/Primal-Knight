@@ -7,8 +7,8 @@
  *
  * On the web this only re-broadcasts a DOM CustomEvent ('pk:<name>') and does
  * nothing else. Inside a native iPhone wrapper (Capacitor), the same events
- * drive haptics, Game Center achievements and a native/iCloud save mirror,
- * without touching game.js. Every call is best-effort and can never throw
+ * drive haptics, Game Center achievements and a native save mirror, and
+ * window.PKPlatform.cloud gives game.js an iCloud save slot, without touching game.js. Every call is best-effort and can never throw
  * into the game.
  */
 (function () {
@@ -44,8 +44,22 @@
     } catch (e) {}
   }
 
+  // iCloud save sync (native app only). game.js stores one verified backup string under one
+  // key and decides when to push or pull. The native project provides a CloudSave plugin backed
+  // by NSUbiquitousKeyValueStore: get({ key }) -> { value }, set({ key, value }). A save is tens of
+  // KB, well inside its 1 MB limit. On the website this stays null and sync is off.
+  var cloudPlugin = plugins.CloudSave;
+  var cloud = native && cloudPlugin && cloudPlugin.get && cloudPlugin.set ? {
+    name: 'iCloud',
+    get: function () {
+      return Promise.resolve(cloudPlugin.get({ key: 'primal_knight_save_v1' })).then(function (r) { return (r && r.value) || null; });
+    },
+    put: function (raw) { return Promise.resolve(cloudPlugin.set({ key: 'primal_knight_save_v1', value: raw })); }
+  } : null;
+
   window.PKPlatform = {
     native: native,
+    cloud: cloud,
     event: function (name, detail) {
       detail = detail || {};
       try { window.dispatchEvent(new CustomEvent('pk:' + name, { detail: detail })); } catch (e) {}
