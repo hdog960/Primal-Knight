@@ -8,7 +8,8 @@
  * On the web this only re-broadcasts a DOM CustomEvent ('pk:<name>') and does
  * nothing else. Inside a native iPhone wrapper (Capacitor), the same events
  * drive haptics, Game Center achievements and a native save mirror, and
- * window.PKPlatform.cloud gives game.js an iCloud save slot, without touching game.js. Every call is best-effort and can never throw
+ * window.PKPlatform.cloud gives game.js an iCloud save slot, .store in-app purchases and .ads
+ * optional rewarded ads, without touching game.js. Every call is best-effort and can never throw
  * into the game.
  */
 (function () {
@@ -57,9 +58,38 @@
     put: function (raw) { return Promise.resolve(cloudPlugin.set({ key: 'primal_knight_save_v1', value: raw })); }
   } : null;
 
+  // In-app purchases (native app only). The native project provides a Store plugin backed by
+  // StoreKit: products({ ids }) -> { prices: { id: '$4.99' } }, purchase({ id }) -> { ok },
+  // restore() -> { owned: [id] }. Product ids: pk.starter, pk.charter, pk.pass.1, pk.pass.2,
+  // pk.pass.3 (all non-consumable). On the website this stays null and nothing can be bought.
+  var storePlugin = plugins.Store;
+  var store = native && storePlugin && storePlugin.purchase ? {
+    products: function (ids) {
+      return Promise.resolve(storePlugin.products({ ids: ids })).then(function (r) { return (r && r.prices) || {}; });
+    },
+    purchase: function (id) {
+      return Promise.resolve(storePlugin.purchase({ id: id })).then(function (r) { return !!(r && r.ok); });
+    },
+    restore: function () {
+      return Promise.resolve(storePlugin.restore()).then(function (r) { return (r && r.owned) || []; });
+    }
+  } : null;
+
+  // Optional rewarded ads (native app only). The native project provides a RewardedAds plugin:
+  // show({ placement }) -> { rewarded }. Placements: 'spoils', 'banner', 'drop'. The game only
+  // calls it when the player taps a bonus button; it never shows an ad on its own.
+  var adsPlugin = plugins.RewardedAds;
+  var ads = native && adsPlugin && adsPlugin.show ? {
+    show: function (placement) {
+      return Promise.resolve(adsPlugin.show({ placement: placement })).then(function (r) { return !!(r && r.rewarded); });
+    }
+  } : null;
+
   window.PKPlatform = {
     native: native,
     cloud: cloud,
+    store: store,
+    ads: ads,
     event: function (name, detail) {
       detail = detail || {};
       try { window.dispatchEvent(new CustomEvent('pk:' + name, { detail: detail })); } catch (e) {}

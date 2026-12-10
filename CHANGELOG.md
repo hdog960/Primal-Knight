@@ -2,6 +2,10 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-10 (royal treasury)
+- **Royal Treasury** (Fortress → Treasury). The **Milestone Pass** pays a reward at the halfway wave and the gate of every tier. The free lane works now; a richer pass lane for each ten tiers comes with the App Store version. Passes never expire. A lobby button shows when rewards are ready.
+- Coming with the App Store version: the **Starter Pack**, the **Royal Charter** (+10% Gold and Essence for good, bonuses without ads), and optional ad bonuses (siege spoils, War Banner, daily supply drop). Ads only ever play when you tap for a bonus.
+
 ## 2026-12-09 (save & sync)
 - Settings → Save & Sync: send your save to another device as a transfer code (share sheet or copy), and load one by pasting it. You see both saves before anything is replaced, and the old save is kept as a recovery copy.
 - iCloud sync is built in and switches on in the App Store version: it uploads your progress, picks up progress from your other devices between sieges, and asks you to choose when both devices changed.

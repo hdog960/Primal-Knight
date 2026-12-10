@@ -163,7 +163,7 @@ function migrateEquipmentSave(){
  for(const [slot,id] of Object.entries(p.equipped))if(!p.inventory.some(g=>g.id===id))delete p.equipped[slot];
  p.version=3;
 }
-migrateEquipmentSave();
+migrateEquipmentSave();normalizeTreasury();
 
 // A backed-up Tier XXX character must not be silently reduced to the old Tier XII cap.
 // Validate the original save before mutating either progression or the local backup.
@@ -395,6 +395,243 @@ function renderSaveTransferPanel(){
   '<small>You will see both saves and confirm before anything is replaced. A recovery copy of this device’s save is kept.</small></label>';
  return html+'</section>';
 }
+/* Royal Treasury (Dec 2026): Milestone Pass, Starter Pack, Royal Charter and optional ad bonuses.
+   Purchases and ads go through window.PKPlatform.store / .ads, which only the native App Store
+   build provides. On the website the free pass lane works; paid items and ads stay off.
+   Nothing here is random and nothing expires: the pass advances with tier progress, not a calendar. */
+const TREASURY_PRODUCTS={
+ starter:{productId:'pk.starter',name:'STARTER PACK',price:'$4.99'},
+ charter:{productId:'pk.charter',name:'ROYAL CHARTER',price:'$9.99'},
+ pass1:{productId:'pk.pass.1',name:'MILESTONE PASS I',price:'$4.99'},
+ pass2:{productId:'pk.pass.2',name:'MILESTONE PASS II',price:'$4.99'},
+ pass3:{productId:'pk.pass.3',name:'MILESTONE PASS III',price:'$4.99'}
+};
+const PASS_BANDS=[{key:'pass1',from:1,to:10,title:'THE DAWN MARCH'},{key:'pass2',from:11,to:20,title:'THE EMBER REACHES'},{key:'pass3',from:21,to:30,title:'THE ENDLESS SIEGE'}];
+// Daily caps keep the optional bonuses to roughly half an hour of extra income a day, so a player
+// who never watches loses little: the 1,250-hour target is tuned for them.
+const CHARTER_BONUS=.10,BANNER_BONUS=.25,BANNER_STEP=1800,BANNER_CAP=7200,BANNERS_PER_DAY=2,SPOILS_SHARE=.5,SPOILS_CAP_SEC=300,SPOILS_PER_DAY=3;
+const STARTER_CONTENTS={gold:5000,essence:1500,knowledge:600,points:3,sigils:10,banner:7200};
+let treasuryBand=null,treasuryBusy=false,treasuryPrices={},lastSpoils=null;
+function normalizeTreasury(){
+ const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+ p.purchases=obj(p.purchases);p.passClaims=obj(p.passClaims);
+ const t=obj(p.treasury);
+ p.treasury={banner:Math.max(0,Math.min(7200,Number(t.banner)||0)),day:typeof t.day==='string'?t.day:'',
+  spoilsToday:Math.max(0,Math.floor(Number(t.spoilsToday)||0)),bannersToday:Math.max(0,Math.floor(Number(t.bannersToday)||0)),dropDay:typeof t.dropDay==='string'?t.dropDay:''};
+}
+function treasuryToday(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function treasuryRollDay(){const today=treasuryToday();if(p.treasury.day!==today){p.treasury.day=today;p.treasury.spoilsToday=0;p.treasury.bannersToday=0;}}
+function storeAdapter(){const s=window.PKPlatform&&window.PKPlatform.store;return s&&typeof s.purchase==='function'?s:null;}
+function adsAdapter(){const a=window.PKPlatform&&window.PKPlatform.ads;return a&&typeof a.show==='function'?a:null;}
+function ownsProduct(key){return !!p.purchases[key];}
+function hasCharter(){return ownsProduct('charter');}
+function bonusesAvailable(){return hasCharter()||!!adsAdapter();}
+// Every siege income source that the bonuses touch goes through here. With no Charter and no
+// banner the multiplier is exactly 1, so balance and tests are unchanged.
+function boostIncome(kind,amount){
+ let m=1;
+ if(kind!=='knowledge'){if(hasCharter())m+=CHARTER_BONUS;if(p.treasury.banner>0)m+=BANNER_BONUS;}
+ const result=m===1?amount:Math.round(amount*m);
+ if(run.phase==='fighting'){run.spoils??={gold:0,essence:0,knowledge:0};run.spoils[kind]+=result;}
+ return result;
+}
+function tickTreasury(dt){if(p.treasury.banner>0)p.treasury.banner=Math.max(0,p.treasury.banner-dt);run.spoilTime=(run.spoilTime||0)+dt;}
+function captureSiegeSpoils(){
+ const s=run.spoils,time=run.spoilTime||0;run.spoils=null;run.spoilTime=0;
+ lastSpoils=s&&(s.gold>0||s.essence>0||s.knowledge>0)?{gold:s.gold,essence:s.essence,knowledge:s.knowledge,seconds:time,claimed:false}:null;
+}
+function baseWaveIncome(tier,wave){
+ const m=tierReward(tier);
+ return {gold:(35+wave*9)*m,essence:(12+wave*4)*m,knowledge:(5+wave*1.6)*m};
+}
+const roundReward=v=>{const n=Math.max(1,Math.round(v));const step=n>=10000?100:n>=1000?10:1;return Math.round(n/step)*step;};
+function passGate(tier){return tierAdvanceWaves[tier]||500;}
+function passSteps(band){
+ const steps=[];
+ for(let tier=band.from;tier<=band.to;tier++)for(const kind of ['half','gate'])
+  steps.push({key:tier+':'+kind,tier,kind,wave:kind==='gate'?passGate(tier):passGate(tier)/2,band:band.key});
+ return steps;
+}
+function passReward(step,lane){
+ const b=baseWaveIncome(step.tier,step.wave),gate=step.kind==='gate';
+ if(lane==='free')return {gold:roundReward(b.gold*6),essence:roundReward(b.essence*6),knowledge:gate?roundReward(b.knowledge*6):0,sigils:0,gear:0};
+ return {gold:roundReward(b.gold*18),essence:roundReward(b.essence*18),knowledge:roundReward(b.knowledge*18),
+  sigils:gate?4+step.tier:0,gear:gate&&step.tier%5===0?Math.min(8,2+Math.floor(step.tier/4)):0};
+}
+function passReached(step){return (Number(p.bestByTier[step.tier])||0)>=step.wave;}
+function passClaimable(step,lane){
+ return passReached(step)&&!p.passClaims[step.key+':'+lane]&&(lane==='free'||ownsProduct(step.band));
+}
+function passReadyCount(){
+ let n=0;for(const band of PASS_BANDS)for(const step of passSteps(band))for(const lane of ['free','paid'])if(passClaimable(step,lane))n++;
+ return n;
+}
+function grantBundle(r){
+ p.gold+=r.gold||0;p.essence+=r.essence||0;p.knowledge+=r.knowledge||0;p.points+=r.points||0;p.sigils+=r.sigils||0;
+ if(r.banner)p.treasury.banner=Math.min(BANNER_CAP,p.treasury.banner+r.banner);
+ if(r.gear){const item=randomGear(r.gear);item.id='treasury_'+Date.now().toString(36)+'_'+Math.floor(Math.random()*1e6).toString(36);storeEarnedGear(item);}
+}
+function bundleText(r){
+ return [r.gold&&fmt(r.gold)+' GOLD',r.essence&&fmt(r.essence)+' ESSENCE',r.knowledge&&fmt(r.knowledge)+' KNOWLEDGE',
+  r.points&&r.points+' SKILL POINTS',r.sigils&&r.sigils+' SIGILS',r.gear&&gearRarityName(r.gear)+' GEAR',
+  r.banner&&(r.banner/3600)+'H WAR BANNER'].filter(Boolean).join(' · ');
+}
+function gearRarityName(r){return String(rarities[r]||'Rare').toUpperCase();}
+function claimPassStep(key,lane){
+ const band=PASS_BANDS.find(b=>passSteps(b).some(s=>s.key===key));if(!band)return false;
+ const step=passSteps(band).find(s=>s.key===key);
+ if(!passClaimable(step,lane))return false;
+ p.passClaims[key+':'+lane]=1;grantBundle(passReward(step,lane));return true;
+}
+function claimAllPass(){let n=0;for(const band of PASS_BANDS)for(const step of passSteps(band))for(const lane of ['free','paid'])if(claimPassStep(step.key,lane))n++;return n;}
+function grantProduct(key,restoring=false){
+ if(!TREASURY_PRODUCTS[key])return false;
+ const already=ownsProduct(key);
+ p.purchases[key]=true;
+ if(key==='starter'&&!already)grantBundle({...STARTER_CONTENTS,gear:3});
+ return !already||!restoring;
+}
+async function buyProduct(key){
+ const store=storeAdapter(),product=TREASURY_PRODUCTS[key];
+ if(!store||!product||treasuryBusy||ownsProduct(key))return 'unavailable';
+ treasuryBusy=true;
+ try{
+  const ok=await store.purchase(product.productId);
+  if(!ok)return 'cancelled';
+  grantProduct(key);save();return 'bought';
+ }catch(error){return 'error';}
+ finally{treasuryBusy=false;}
+}
+async function restorePurchases(){
+ const store=storeAdapter();if(!store||typeof store.restore!=='function'||treasuryBusy)return -1;
+ treasuryBusy=true;
+ try{
+  const owned=await store.restore();let n=0;
+  for(const [key,product] of Object.entries(TREASURY_PRODUCTS))if(Array.isArray(owned)&&owned.includes(product.productId)&&!ownsProduct(key)){grantProduct(key,true);n++;}
+  save();return n;
+ }catch(error){return -1;}
+ finally{treasuryBusy=false;}
+}
+async function loadStorePrices(){
+ const store=storeAdapter();if(!store||typeof store.products!=='function')return;
+ try{const prices=await store.products(Object.values(TREASURY_PRODUCTS).map(x=>x.productId));if(prices&&typeof prices==='object')treasuryPrices=prices;}catch(error){}
+}
+function productPrice(key){const product=TREASURY_PRODUCTS[key];return treasuryPrices[product.productId]||product.price;}
+// Optional bonuses: a Charter holder claims with one tap; everyone else may watch an ad. Never forced.
+async function earnBonus(placement){
+ if(hasCharter())return true;
+ const ads=adsAdapter();if(!ads||treasuryBusy)return false;
+ treasuryBusy=true;
+ try{return !!(await ads.show(placement));}catch(error){return false;}
+ finally{treasuryBusy=false;}
+}
+function spoilsOffer(){
+ treasuryRollDay();
+ if(!lastSpoils||lastSpoils.claimed||p.treasury.spoilsToday>=SPOILS_PER_DAY)return null;
+ // +50% of the siege, but never more than five minutes' worth of that siege's income.
+ const share=Math.min(SPOILS_SHARE,SPOILS_CAP_SEC/Math.max(1,Number(lastSpoils.seconds)||0));
+ return {gold:Math.round(lastSpoils.gold*share),essence:Math.round(lastSpoils.essence*share),knowledge:Math.round(lastSpoils.knowledge*share)};
+}
+function dailyDrop(){
+ const tier=clamp(Math.floor(Number(p.unlockedTier)||1),1,MAX_TIER),wave=Math.max(10,Number(p.bestByTier[tier])||0);
+ const b=baseWaveIncome(tier,wave);
+ return {gold:roundReward(b.gold*4),essence:roundReward(b.essence*4),knowledge:roundReward(b.knowledge*4)};
+}
+function dailyDropReady(){return p.treasury.dropDay!==treasuryToday();}
+async function claimBonus(kind){
+ if(run.phase==='fighting'||!bonusesAvailable())return false;
+ if(kind==='spoils'&&!spoilsOffer())return false;
+ treasuryRollDay();
+ if(kind==='banner'&&!bannerOffered())return false;
+ if(kind==='drop'&&!dailyDropReady())return false;
+ if(!(await earnBonus(kind)))return false;
+ if(kind==='spoils'){const offer=spoilsOffer();if(!offer)return false;grantBundle(offer);lastSpoils.claimed=true;p.treasury.spoilsToday++;}
+ if(kind==='banner'){p.treasury.banner=Math.min(BANNER_CAP,p.treasury.banner+BANNER_STEP);p.treasury.bannersToday++;}
+ if(kind==='drop'){grantBundle(dailyDrop());p.treasury.dropDay=treasuryToday();}
+ save();return true;
+}
+function bannerOffered(){return p.treasury.banner<=BANNER_CAP-BANNER_STEP&&p.treasury.bannersToday<BANNERS_PER_DAY;}
+function bannerText(){const m=Math.ceil(p.treasury.banner/60);return m>=60?Math.floor(m/60)+'H '+(m%60?m%60+'M':''):m+'M';}
+function bonusButtonLabel(text){return (hasCharter()?'✦ CLAIM ':'▶ WATCH AD · ')+text;}
+function renderBonusRows(){
+ if(!bonusesAvailable())return '';
+ treasuryRollDay();
+ const spoils=spoilsOffer(),bannerFull=!bannerOffered(),dropReady=dailyDropReady(),busy=treasuryBusy||run.phase==='fighting';
+ return `<div class="bonus-rows">
+  <div class="bonus-row"><div><strong>SIEGE SPOILS</strong><small>${spoils?'Bonus on your last siege: '+bundleText(spoils):lastSpoils&&lastSpoils.claimed?'Claimed for your last siege.':p.treasury.spoilsToday>=SPOILS_PER_DAY?'Used '+SPOILS_PER_DAY+' times today. Back tomorrow.':'Finish a siege to earn +50% of its spoils (up to five minutes of income), '+SPOILS_PER_DAY+' times a day.'}</small></div>
+   <button type="button" data-treasury="spoils" ${!spoils||busy?'disabled':''}>${bonusButtonLabel('BONUS')}</button></div>
+  <div class="bonus-row"><div><strong>WAR BANNER</strong><small>+25% Gold and Essence while you fight. ${p.treasury.banner>0?bannerText()+' banked.':'None banked.'} Two a day; holds up to 2 hours.</small></div>
+   <button type="button" data-treasury="banner" ${bannerFull||busy?'disabled':''}>${bonusButtonLabel('+30 MIN')}</button></div>
+  <div class="bonus-row"><div><strong>DAILY SUPPLY DROP</strong><small>${dropReady?bundleText(dailyDrop()):'Collected today. A new drop arrives tomorrow.'}</small></div>
+   <button type="button" data-treasury="drop" ${!dropReady||busy?'disabled':''}>${bonusButtonLabel('COLLECT')}</button></div>
+ </div>`;
+}
+function renderProductCard(key,perks){
+ const store=storeAdapter(),owned=ownsProduct(key),product=TREASURY_PRODUCTS[key];
+ const button=owned?'<button type="button" disabled>✓ OWNED</button>':
+  store?`<button type="button" data-treasury="buy:${key}" ${treasuryBusy?'disabled':''}>BUY · ${productPrice(key)}</button>`:
+  `<button type="button" disabled>APP STORE VERSION · ${productPrice(key)}</button>`;
+ return `<article class="treasury-offer${owned?' owned':''}"><h4>${product.name}</h4><ul>${perks.map(x=>'<li>'+x+'</li>').join('')}</ul>${button}</article>`;
+}
+function renderPassBand(band){
+ const owned=ownsProduct(band.key),steps=passSteps(band);
+ const rows=steps.map(step=>{
+  const reached=passReached(step);
+  const cell=lane=>{
+   const claimed=!!p.passClaims[step.key+':'+lane],r=passReward(step,lane);
+   const state=claimed?'<span class="pass-state done">✓</span>':
+    !reached?'<span class="pass-state">'+formatWave(Number(p.bestByTier[step.tier])||0)+' / '+formatWave(step.wave)+'</span>':
+    lane==='paid'&&!owned?'<span class="pass-state">🔒</span>':
+    `<button type="button" data-treasury="claim:${step.key}:${lane}">CLAIM</button>`;
+   return `<div class="pass-cell ${lane}${claimed?' claimed':''}"><small>${bundleText(r)}</small>${state}</div>`;
+  };
+  return `<div class="pass-row${reached?' reached':''}"><b>TIER ${roman(step.tier)}<small>WAVE ${formatWave(step.wave)}</small></b>${cell('free')}${cell('paid')}</div>`;
+ }).join('');
+ return `<div class="pass-band"><div class="pass-head"><span>FREE</span><span>PASS${owned?' ✓':''}</span></div>${rows}</div>`;
+}
+function renderTreasury(){
+ normalizeTreasury();
+ const ready=passReadyCount(),store=storeAdapter();
+ if(treasuryBand===null){const frontier=PASS_BANDS.findIndex(b=>p.unlockedTier<=b.to);treasuryBand=frontier<0?2:frontier;}
+ const band=PASS_BANDS[treasuryBand];
+ let html='<section class="treasury-panel">';
+ if(bonusesAvailable())html+=`<div class="treasury-section"><h3>✦ OPTIONAL BONUSES</h3><p>${hasCharter()?'Your Royal Charter claims these with one tap.':'Watch a short ad only if you want the bonus. Nothing is lost by skipping.'}</p>${renderBonusRows()}</div>`;
+ html+=`<div class="treasury-section"><h3>✦ MILESTONE PASS</h3><p>Rewards for reaching the halfway wave and the gate in every tier. The free lane is yours; each pass adds a richer lane for ten tiers. Passes never expire.</p>
+  <div class="pass-tabs">${PASS_BANDS.map((b,i)=>`<button type="button" data-treasury="band:${i}" class="${i===treasuryBand?'selected':''}">TIERS ${roman(b.from)}–${roman(b.to)}</button>`).join('')}</div>
+  <div class="pass-actions">${ready?`<button type="button" data-treasury="claimAll">CLAIM ALL READY · ${ready}</button>`:'<small>No rewards ready yet. Push deeper to fill the track.</small>'}
+  ${ownsProduct(band.key)?'':renderPassBuy(band)}</div>
+  ${renderPassBand(band)}</div>`;
+ html+=`<div class="treasury-section"><h3>✦ ROYAL OFFERS</h3><div class="treasury-offers">
+  ${renderProductCard('starter',['5,000 Gold · 1,500 Essence · 600 Knowledge','3 skill points · 10 Sigils','An Epic piece of gear','2 hours of War Banner','One purchase only'])}
+  ${renderProductCard('charter',['+10% Gold and Essence from every siege, forever','Optional bonuses with one tap, no ads','One purchase, yours for good'])}
+ </div>${store?'<button type="button" class="treasury-restore" data-treasury="restore">RESTORE PURCHASES</button>':'<p class="treasury-note">Purchases and optional ads arrive with the App Store version. The free Milestone Pass lane works now.</p>'}</div>`;
+ return html+'</section>';
+}
+function renderPassBuy(band){
+ const store=storeAdapter();
+ return store?`<button type="button" data-treasury="buy:${band.key}" ${treasuryBusy?'disabled':''}>UNLOCK PASS · ${productPrice(band.key)}</button>`:
+  `<button type="button" disabled>PASS · ${productPrice(band.key)} · APP STORE VERSION</button>`;
+}
+function renderTreasuryBar(){
+ const bar=$('treasuryBar');if(!bar)return;
+ const ready=passReadyCount(),spoils=bonusesAvailable()?spoilsOffer():null;
+ const bits=[];
+ if(spoils)bits.push(`<button type="button" data-treasury="spoils" ${treasuryBusy?'disabled':''}>${bonusButtonLabel('SIEGE SPOILS BONUS')}</button>`);
+ if(ready)bits.push(`<button type="button" data-treasury="open">✦ MILESTONE PASS · ${ready} READY</button>`);
+ if(bonusesAvailable()&&p.treasury.banner>0)bits.push(`<span class="treasury-banner-tag">⚑ WAR BANNER ${bannerText()}</span>`);
+ bar.hidden=!bits.length;bar.innerHTML=bits.join('');
+}
+function treasuryRefresh(){refreshHUD();if(tab==='treasury')renderPanel();renderTreasuryBar();}
+function treasuryAction(cmd){
+ const [kind,a,b]=cmd.split(':');
+ if(kind==='open'){openTab('treasury');return;}
+ if(kind==='band'){treasuryBand=clamp(Number(a)||0,0,2);renderPanel();return;}
+ if(kind==='claim'){const key=a+':'+b,lane=cmd.split(':')[3];if(claimPassStep(key,lane)){sfx('purchase');save();notice('MILESTONE PASS REWARD CLAIMED');}treasuryRefresh();return;}
+ if(kind==='claimAll'){const n=claimAllPass();if(n){sfx('purchase');save();notice('CLAIMED '+n+' PASS REWARD'+(n>1?'S':''));}treasuryRefresh();return;}
+ if(kind==='buy'){buyProduct(a).then(r=>{notice(r==='bought'?TREASURY_PRODUCTS[a].name+' UNLOCKED · THANK YOU':r==='cancelled'?'PURCHASE CANCELLED':r==='error'?'PURCHASE FAILED · NOTHING CHARGED':'NOT AVAILABLE HERE');if(r==='bought')sfx('purchase');treasuryRefresh();});treasuryRefresh();return;}
+ if(kind==='restore'){restorePurchases().then(n=>{notice(n<0?'COULD NOT REACH THE APP STORE':n?'RESTORED '+n+' PURCHASE'+(n>1?'S':''):'PURCHASES ARE UP TO DATE');treasuryRefresh();});return;}
+ if(['spoils','banner','drop'].includes(kind)){claimBonus(kind).then(ok=>{if(ok){sfx('purchase');notice(kind==='spoils'?'SIEGE SPOILS BONUS CLAIMED':kind==='banner'?'WAR BANNER +30 MIN':'DAILY SUPPLY DROP COLLECTED');}treasuryRefresh();});treasuryRefresh();return;}
+}
 function renderPortableBackupPanel(){
  return '<section class="portable-backup-panel" role="group" aria-label="Verified portable save backup">'+
   '<strong>✦ VERIFIED PORTABLE BACKUP</strong><p>Download a second copy with a checksum. On import, the game checks it before asking permission to replace your hero. Existing plain JSON backups still work. Neither backup format includes device-only visual or Siege Guard preferences.</p>'+
@@ -451,7 +688,7 @@ function restoreProgressBackup(data,keepRecoveryCopy=false){
   p={...defaultState(),...data};legacyGateSave=!Object.hasOwn(data,'workshop');
   saveWriteBlocked=false;saveRecoveryStatus='healthy';
   normalizeRestoredProgress();
-  migrateEquipmentSave();
+  migrateEquipmentSave();normalizeTreasury();
   reconcileMilestoneKeepsakes();
   reconcileAtlasSeals();
   chosenTier=p.selectedTier;useWaystone=true;resetWaystoneNavigation();echoStartSelected=false;selectedScoutRouteId=null;
@@ -2448,6 +2685,7 @@ function finishSiege(reason){
  // Record an unfinished real wave on defeat or active retreat, never on lobby/intermission.
  if(run.phase==='fighting'||run.phase==='fallen')captureWavePressure(reason==='retreated'?'retreated':'fallen');
  lastSiegeReport=buildSiegeReport(reason);
+ captureSiegeSpoils();
  if(run.historyActive&&!run.historyWritten&&
   ['fallen','retreated','victory'].includes(reason)){
   const now=earnedProgressTotals(),start=run.historyStartTotals||now;
@@ -2512,7 +2750,7 @@ function showLobby(summary=''){
  // The tier lobby belongs to Battle, not the progression chambers.
  $('app').dataset.view=tab==='battle'?'battle':'menu';
  $('tierLobby').hidden=tab!=='battle';$('lobbySummary').textContent=summary;
- $('exitRunButton').hidden=true;$('startButton').hidden=true;renderTierLobby();renderSiegeReport();
+ $('exitRunButton').hidden=true;$('startButton').hidden=true;renderTierLobby();renderSiegeReport();renderTreasuryBar();
 }
 // One-time First Watch equipment must not be discarded when the 200-item bag is full.
 function storeEarnedGear(item){
@@ -3668,7 +3906,7 @@ function queueDeathEcho(e){
  const scale=clamp(.28+(e.y-105)/300*.83,.27,1.18)*unitScale(e.type);
  deathEchoes.push({x:e.x,y:e.y,image:im,fw:spriteFrameWidth(im),w:spriteFrameWidth(im)*scale,h:im.naturalHeight*scale,age:0,duration:e.isBoss?.65:.38,heavy:e.isBoss||e.type==='ogre'||e.type==='siegebeast'});
 }
-function kill(e){queueDeathEcho(e);sfx(e.isBoss?'bossDown':'kill',{pan:sfxPan(e.x)});if(e.y>=365)run.lastLineKills=(run.lastLineKills||0)+1;e.dead=true;if(e.discoveryWarden)run.discoveryWardenKilled=true;if(e.echoRole)run.echoDefeatedMask|=(e.echoRole==='shield'?1:2);run.kills++;run.enemiesDefeated=(run.enemiesDefeated||0)+1;if(e.isBoss)run.bossesKilledThisWave=(run.bossesKilledThisWave||0)+1;effect(e.x,e.y,e.type==='skeleton'?'#e7ded0':'#caa673',14);let amount=Math.ceil(e.valued*(1+t('gold')*.028+skill('fortune')*.08+socketValue('fortune')*4+res('bounties')*.03+lr('goldenTouch')*.04)*(1+run.wave*.09)*(tierReward(run.tier))*(1+dominionBonus('gold'))*(1+oathRank('sovereignTribute')*.0125)*(1+ws('bounty')*.0075));if(e.golden){amount*=2;}else if(Math.random()<skill('midas')*.02+station('midas')*.013){amount*=3;float(e.x,e.y-35,'GOLDEN!', '#ffcd59')}p.gold+=amount;xpAdd(Math.ceil((isSiegeBoss(e)?70:8)*(1+run.wave*.055)*(tierReward(run.tier))));float(e.x,e.y-10,'+'+fmt(amount)+' GOLD','#f4c864');}
+function kill(e){queueDeathEcho(e);sfx(e.isBoss?'bossDown':'kill',{pan:sfxPan(e.x)});if(e.y>=365)run.lastLineKills=(run.lastLineKills||0)+1;e.dead=true;if(e.discoveryWarden)run.discoveryWardenKilled=true;if(e.echoRole)run.echoDefeatedMask|=(e.echoRole==='shield'?1:2);run.kills++;run.enemiesDefeated=(run.enemiesDefeated||0)+1;if(e.isBoss)run.bossesKilledThisWave=(run.bossesKilledThisWave||0)+1;effect(e.x,e.y,e.type==='skeleton'?'#e7ded0':'#caa673',14);let amount=Math.ceil(e.valued*(1+t('gold')*.028+skill('fortune')*.08+socketValue('fortune')*4+res('bounties')*.03+lr('goldenTouch')*.04)*(1+run.wave*.09)*(tierReward(run.tier))*(1+dominionBonus('gold'))*(1+oathRank('sovereignTribute')*.0125)*(1+ws('bounty')*.0075));if(e.golden){amount*=2;}else if(Math.random()<skill('midas')*.02+station('midas')*.013){amount*=3;float(e.x,e.y-35,'GOLDEN!', '#ffcd59')}amount=boostIncome('gold',amount);p.gold+=amount;xpAdd(Math.ceil((isSiegeBoss(e)?70:8)*(1+run.wave*.055)*(tierReward(run.tier))));float(e.x,e.y-10,'+'+fmt(amount)+' GOLD','#f4c864');}
 function projectileCount(){return Math.min(12,1+Math.floor(t('multishot')/8)+Math.floor(ascRank('volley')/6));}
 // Seven history points in one fixed-size ring, allocated only at shot creation.
 function shoot(target,power=damage(),kind='arrow',originX=496,originY=390){
@@ -3867,7 +4105,7 @@ function tick(dt){
   // A player who crosses the clock threshold during a wave no longer has
   // to survive another wave before receiving and persisting the award.
   const previousBattleSeconds=p.battleSeconds;
-  p.battleSeconds+=dt;saveClock+=dt;advanceBattleVisuals(dt*run.speed);
+  p.battleSeconds+=dt;tickTreasury(dt);saveClock+=dt;advanceBattleVisuals(dt*run.speed);
   if(p.firstWatchClaimed.length<earlyWatchChapters.length){
    const nextWatch=earlyWatchChapters.findIndex((_,i)=>!p.firstWatchClaimed.includes(i));
    if(nextWatch>=0){
@@ -3972,6 +4210,7 @@ function completeWave(){
  if(run.encounter?.wave===cleared&&['treasure','bannerAssault'].includes(run.encounter.kind))waveGold=Math.round(waveGold*encounterSpecialBonus(run.encounter.kind));
  if(run.encounter?.wave===cleared&&run.encounter.kind==='arcane')knowledge=Math.round(knowledge*encounterKnowledgeBonus(run.encounter.kind));
  knowledge=Math.round(knowledge*(1+explorerSetStatus().knowledge));
+ essence=boostIncome('essence',essence);knowledge=boostIncome('knowledge',knowledge);waveGold=boostIncome('gold',waveGold);
  p.essence+=essence;p.knowledge+=knowledge;p.gold+=waveGold;
  const echoWallAtClear=run.health/Math.max(1,run.maxHealth);
  const firstClear=cleared>(p.bestByTier[tier]||0);
@@ -5601,9 +5840,9 @@ function refreshHUD(){
  syncBattleControls();
 }
 // ALPHA 0.3 — hub navigation and progression chambers, completely rebuilt UI.
-const hubs={battle:['battle'],hero:['hero'],power:['training','research'],gear:['equipment','runes'],fortress:['stations','suppression']};
+const hubs={battle:['battle'],hero:['hero'],power:['training','research'],gear:['equipment','runes'],fortress:['stations','suppression','treasury']};
 const hubLabels={battle:'Battle',hero:'Hero',power:'Power',gear:'Gear',fortress:'Fortress'};
-const tabIcons={hero:'hero',skills:'skills',training:'training',research:'research',equipment:'gear',runes:'runes',stations:'stations',suppression:'suppression',settings:'power'};
+const tabIcons={hero:'hero',skills:'skills',training:'training',research:'research',equipment:'gear',runes:'runes',stations:'stations',suppression:'suppression',treasury:'power',settings:'power'};
 const tabInfo={
  hero:['HERO HALL','The Defender','Your hero, your legend. Every upgrade serves this one warrior.','The heart of the fortress'],
  skills:['PATHS OF POWER','The Hall of Talents','Spend level points on lasting specialties. Learn talents in order, or explore other schools.','Learn and specialize'],
@@ -5613,6 +5852,7 @@ const tabInfo={
  runes:['RUNIC WORKSHOP','The Rune Sanctum','Socket a rune into each item. Combine three matching runes to advance their tier.','Magic is forged here'],
  stations:['DEFENSIVE STATIONS','The Siege Works','Strengthen permanent fortress machinery for extra firepower, control and wealth.','Guard every stone'],
  suppression:['ENEMY SUPPRESSION','The War Council','Spend Knowledge studying the enemy and permanently weakening the invading horde.','Know your enemy'],
+ treasury:['ROYAL TREASURY','The Royal Treasury','Milestone Pass rewards, optional bonuses and royal offers. Everything here is optional; the whole game can be played free.','Rewards for the road'],
  settings:['SETTINGS & SAVES','The Chronicle','Keep your progress safe with local saves and downloadable backups.','Safeguard your journey']
 };
 let heroSelectedSkill='aim';
@@ -5660,7 +5900,7 @@ const upgradeArt={
  stone:'fortress',mend:'research',thorns:'fortress',ward:'hero',bulwark:'fortress',laststand:'hero',fortune:'runes',scavenger:'gear',wisdom:'skills',midas:'runes',salvage:'gear',prosperity:'research',
  ballista:'battle',cryo:'runes',thunder:'runes',gravity:'stations',discount:'gear',fusion:'runes',interest:'research',excavation:'gear',bounties:'battle',studies:'skills',health:'suppression',speed:'suppression',damage:'suppression',armor:'suppression'
 };
-const chamberArt=tabName=>'assets/chambers/'+(tabName in tabInfo?tabName:'hero')+'.webp';
+const chamberArt=tabName=>'assets/chambers/'+(tabName==='treasury'?'research':tabName in tabInfo?tabName:'hero')+'.webp';
 function card(title,description,level,cost,label,actionId,disabled=false,accent='',progress=null){
  const currency=currencyFor(actionId),kind=String(actionId).split(':')[0],item=p.inventory?.find(g=>g.id===String(actionId).split(':')[1]),art=(kind==='equip'||kind==='enhance')?(item?gearSlotArt[item.slot]:'gear'):(upgradeArt[String(actionId).split(':')[1]]||cardArt[kind]||'hero'),info=level||'',max=info.match(/(?:RANK|RESEARCH|ENHANCEMENT\s*\+)?\s*([\d,]+)\s*\/\s*([\d,]+)/i);const pct=progress!=null?progress:max?meterPct(Number(max[1].replace(/,/g,'')),Number(max[2].replace(/,/g,''))):0;
  return `<article class="upgrade-card art-card kind-${String(actionId).split(':')[0]} ${!disabled?'available-to-buy':''}"><div class="card-heading"><div class="card-art">${kind==="station"||kind==="suppress"?forgePixelIcon(String(actionId).split(":")[1]):kind==="workshop"?forgePixelIcon({might:"power",bastion:"fort",bounty:"gold"}[String(actionId).split(":")[1]]||"power"):kind==="fuse"?forgePixelIcon("rune_"+(p.runes.find(r=>r.id===String(actionId).split(":")[1])?.type||"ember")):`<span class="pixel-symbol pixel-symbol-${art}" aria-hidden="true"></span>`}</div><h3>${accent}${title}</h3></div><p>${description}</p><div class="level">${info}</div><div class="rank-track" aria-hidden="true"><span style="width:${pct}%"></span></div><div class="card-footer">${cost!==null?`<div class="card-cost ${currency}" title="Cost in ${currency}">${currencyGlyph[currency]} ${fmt(cost)}</div>`:''}<button data-action="${actionId}" ${disabled?'disabled':''}>${label}</button></div></article>`;
@@ -6197,7 +6437,7 @@ function renderPanel(){
 
  const hub=Object.keys(hubs).find(key=>hubs[key].includes(tab));
  $('subnav').hidden=tab==='hero';
- $('subnav').innerHTML=tab==='settings'?`<span class="tag">YOUR SAVED JOURNEY</span>`:hubs[hub].map(page=>`<button data-subtab="${page}" class="${tab===page?'selected':''}" aria-current="${tab===page?'page':'false'}">${page==='hero'?'♜':page==='skills'?'✧':page==='training'?'↟':page==='research'?'⚗':page==='equipment'?'⚒':page==='runes'?'◇':page==='stations'?'♜':'☠'} ${ {hero:'Hero Hall',skills:'Tree Focus',training:'Training',research:'Research',equipment:'Equipment',runes:'Rune Workshop',stations:'Stations',suppression:'Enemy Suppression'}[page]}</button>`).join('')+`<span class="chamber-help">Switch sections here · Back to battle ✕</span>`;
+ $('subnav').innerHTML=tab==='settings'?`<span class="tag">YOUR SAVED JOURNEY</span>`:hubs[hub].map(page=>`<button data-subtab="${page}" class="${tab===page?'selected':''}" aria-current="${tab===page?'page':'false'}">${page==='hero'?'♜':page==='skills'?'✧':page==='training'?'↟':page==='research'?'⚗':page==='equipment'?'⚒':page==='runes'?'◇':page==='stations'?'♜':page==='treasury'?'♛':'☠'} ${ {hero:'Hero Hall',skills:'Tree Focus',training:'Training',research:'Research',equipment:'Equipment',runes:'Rune Workshop',stations:'Stations',suppression:'Enemy Suppression',treasury:'Treasury'}[page]}</button>`).join('')+`<span class="chamber-help">Switch sections here · Back to battle ✕</span>`;
  let html=`<div class="chamber-mobile-art" aria-hidden="true"><img src="${chamberArt(tab)}" alt=""><div class="mobile-chamber-name"><small>✦ ${title}</small><b>${asideTitle}</b></div></div><div class="section-intro"><p class="lead">${description}</p><strong>${{skills:currencyGlyph.points+' '+fmt(p.points)+' POINTS',training:currencyGlyph.essence+' '+fmt(p.essence)+' ESSENCE',research:currencyGlyph.knowledge+' '+fmt(p.knowledge)+' KNOWLEDGE',equipment:currencyGlyph.gold+' '+fmt(p.gold)+' GOLD',runes:currencyGlyph.gold+' '+fmt(p.gold)+' GOLD',stations:currencyGlyph.gold+' '+fmt(p.gold)+' GOLD',suppression:currencyGlyph.knowledge+' '+fmt(p.knowledge)+' KNOWLEDGE'}[tab]||''}</strong></div>`;
  if(tab==='hero'){
   html='';
@@ -6238,6 +6478,7 @@ function renderPanel(){
   html+=highlight('Win before the enemy arrives','Research permanent weaknesses in enemy armor, movement, strength and vitality.','☠');
   html+=cards(suppression.map(row=>{const [id,name,desc,,,max]=row,rank=sup(id),cost=researchCost(row,p.suppression);return card(name,desc,`RESEARCH ${rank} / ${max}`,cost,rank>=max?'COMPLETE':p.knowledge<cost?'MORE KNOWLEDGE NEEDED':'WEAKEN ENEMIES','suppress:'+id,rank>=max||p.knowledge<cost)}));
  }
+ if(tab==='treasury'){html+=renderTreasury();}
  if(tab==='settings'){
   html+=highlight('Your progress stays yours','Your save stays on this device. Export a copy before clearing browser data.','✦');
   html+=renderSaveRecoveryPanel();
@@ -6888,6 +7129,7 @@ function loop(tm){
  requestAnimationFrame(loop);
 }
 $('nav').addEventListener('click',e=>{let b=e.target.closest('[data-hub]');if(b)openTab(b.dataset.hub,true)});
+if($('treasuryBar')&&$('treasuryBar').addEventListener)$('treasuryBar').addEventListener('click',e=>{const b=e.target.closest('[data-treasury]');if(b&&!b.disabled)treasuryAction(b.dataset.treasury);});
 $('subnav').addEventListener('click',e=>{let b=e.target.closest('[data-subtab]');if(b)openTab(b.dataset.subtab)});
 $('panelContent').addEventListener('input',e=>{const el=e.target;if(!el||!el.dataset||!el.dataset.audio||!window.PKAudio)return;
  window.PKAudio.set(el.dataset.audio,Number(el.value)/100);const out=el.parentNode&&el.parentNode.querySelector('output');if(out)out.textContent=el.value+'%';
@@ -6895,6 +7137,7 @@ $('panelContent').addEventListener('input',e=>{const el=e.target;if(!el||!el.dat
 $('panelContent').addEventListener('click',e=>{
  let target=e.target.closest('button');if(!target||target.disabled)return;
  if(target.dataset.gearSlot){armoryDrawerSlot=target.dataset.gearSlot;armorySellRarities.clear();lastGearSale=null;renderArmoryDrawer();return;}
+ if(target.dataset.treasury){treasuryAction(target.dataset.treasury);return;}
  if(target.dataset.action){const spent=currencySnapshot();action(target.dataset.action);if(currencySnapshot()<spent)sfx('purchase');return;}
  if(target.dataset.goto){openTab(target.dataset.goto);return;}
  if(target.dataset.banner){if(p.banners.includes(target.dataset.banner)){p.activeBanner=target.dataset.banner;save();renderPanel();notice('BANNER EQUIPPED');}return;}
@@ -7193,6 +7436,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 // First cloud sync shortly after launch (native app only; a no-op on the website).
 if(typeof window!=='undefined'&&!window.__PK_TEST__&&typeof setTimeout==='function')setTimeout(()=>cloudSync('launch'),2500);
+if(typeof window!=='undefined'&&!window.__PK_TEST__)loadStorePrices().then(()=>{if(tab==='treasury')renderPanel();});
 // Home Screen auto-update (index.html) asks whether a siege is running before reloading,
 // and saves first. Never reload mid-siege: an active run is not part of the save.
 /* Dec 2026 — first-time guided tour. Two lobby steps, then six steps in the first siege
@@ -7319,5 +7563,5 @@ function trainQuote(id){const row=training.find(x=>x[0]===id);return row&&t(id)<
 function stationQuote(id){const row=stationData.find(x=>x[0]===id);return row&&station(id)<row[6]?stationCost(row):null;}
 function researchQuote(id){const row=research.find(x=>x[0]===id);return row&&res(id)<row[5]?researchCost(row,p.research):null;}
 reconcileTierGates();
-const recoveredKeepsakes=reconcileMilestoneKeepsakes(),recoveredSeals=reconcileAtlasSeals();if(saveRecoveryStatus==='recovered'||recoveredKeepsakes||recoveredSeals)save();resetDeviceCheck();initRun();syncBattleControls();syncClarityLens();refreshHUD();showLobby();if(window.__PK_TEST__)window.__PK_TEST_TOOLS__={encodeTransferCode,decodeTransferCode,cloudDecision,cloudSync,cloudResolve,cloudState:()=>cloudState,renderSaveTransferPanel,setRunPhase:v=>{run.phase=v;},trainCostAt:(id,rank)=>{const row=training.find(r=>r[0]===id);return row?trainCostAt(row,rank):null;},costRamp,tierStrengthOf,reconcileTierGates,workshopQuote,workshopData,trainQuote,stationQuote,researchQuote,saveWriteIssue:()=>saveWriteIssue,saveWriteBlocked:()=>saveWriteBlocked,saveRecoveryStatus:()=>saveRecoveryStatus,portableBackupFormat,newerCharacterSave,createVerifiedBackup,inspectBackupImport,backupImportSummary,renderPortableBackupPanel,earnedWaystones,nearestEarnedWaystone,selectEarnedWaystone,focusUnclaimedMilestone,renderWaystoneNavigator,resetWaystoneNavigation,selectedWaystoneWave:()=>selectedWaystoneWave,selectedMilestoneTarget:()=>selectedMilestoneTarget,siegeGuardKey,siegeGuard, siegeGuardSettings,setSiegeGuardOption,siegeGuardWaveRest,pauseForSiegeGuard,tick,bossTelegraph,syncBattleControls,cycleBattleSpeed,toggleBattlePause,pauseBattleInBackground,hasImportRecovery,validateProgressBackup,restoreProgressBackup,undoProgressImport,safetyBackupKey,siegeHistoryLimit,safeHistoryCount,earnedProgressTotals,normalizeSiegeHistory,siegeHistoryForTier,renderSiegeHistory,siegePlanData,siegePlanStatus,applySiegePlan,renderSiegePlans,breachResponseLedger,renderBreachResponseLedger,wavePressureSnapshot,startWavePressure,captureWavePressure,normalizeWavePressureSamples,wavePressureLedger,renderWavePressureLedger,battlePlanLedger,renderBattlePlanLedger,focusStances,focusStanceKey,normalizeFocusStance,selectedFocusStance:()=>selectedFocusStance,setFocusStance,renderFocusStances,focusTargetScore,enemyFocusOrder,recordFocusRedirect,recoveryCheckpointKey,recoveryCadence,recoveryDigest,parseCharacterRaw,readRecoveryCheckpoint,saveRecoverySummary,restoreVerifiedCheckpoint,renderSaveRecoveryPanel,damagedOriginalKey,damagedOriginalRaw,verifyPrimaryContinuity,onCharacterStorageChange,save,completeWave,beginWave,enterSiege,showLobby,retreatFromSiege,buildSiegeReport,renderSiegeReport,finishSiege,siegeReport:()=>lastSiegeReport,run:()=>run,p:()=>p,renderTierLobby,renderPanel,renderHeroHall,openTab,action,factionWarCouncil,trainingCouncil,warCouncilFit,warCouncilPlan,applyWarCouncil,renderWarCouncil,doctrineTacticModes,normalizeDoctrineTactic,chooseDoctrineTactic,doctrineTacticAssessment,doctrineCanCastNow,doctrineTacticEligible,renderDoctrineTactics,warChestOffers,purchaseWarChest,renderWarChest,fortitudeBreachWard,firstWatchHorizon,renderFirstWatchHorizon,firstWatchFrontiers,renderFirstWatchFrontiers,expeditionReadiness,renderExpeditionReadiness,longMarchLedger,renderLongMarchLedger,marchBuildAudit,renderMarchBuildAudit,essencePriceLadder,renderEssencePriceLadder,veteranWatchStrategy,renderVeteranWatchStrategy,veteranWatchEnvelope,renderVeteranWatchEnvelope,veteranClearRoutes,renderVeteranClearRoutes,recentVeteranRouteEvidence,veteranPioneerSweep,renderVeteranPioneerSweep,setVeteranRouteOrder,veteranRouteOrder:()=>veteranRouteOrder,setVeteranEnvelopePercent,veteranEnvelopePercent:()=>veteranEnvelopePercent,selectFrontierTier,outerFrontierTargets,renderOuterFrontierNavigator,outerDominionArrivalFactor,renderDominionArrivalNotice,spawnEnemy,prosperityInvestments,prosperityLedgerQuote,purchaseProsperityLedgerRank,renderProsperityLedger,breakthroughRallyQuote,purchaseBreakthroughRallyRank,renderBreakthroughRally,firstWatchInvestmentPaths,firstWatchInvestmentQuote,renderFirstWatchInvestmentPaths,purchaseFirstWatchInvestmentRank,councilTrainingOffers,purchaseCouncilTraining,renderCouncilQuartermaster,councilRecoveryAdvice,renderCouncilRecovery,combatPassiveData,passiveTrait,chooseCombatPassive,combatLoadoutNames,normalizeCombatLoadouts,saveCombatLoadout,loadoutReadiness,applyCombatLoadout,renderCombatLoadouts,combatDoctrineData,chosenDoctrine,chooseCombatDoctrine,doctrineCooldown,castCombatDoctrine,advanceCombatDoctrine,refreshDoctrineHud,awardFirstWatch,renderFirstWatch,earlyWatchChapters,storeEarnedRune,storeEarnedGear,claimPendingGear,gearSellPrice,completeGearSale,renderArmoryDrawer,isProtectedExplorerHeirloom,isProtectedMilestoneKeepsake,isProtectedEchoSignet,echoReturnWave,echoReturnEnemies,echoReturn,echoReturnEligible,activeEchoReturn,awardEchoReturn,atlasSealObjectiveCount,atlasSealBonusPerRealm,atlasSealBanner,atlasSealProgress,atlasSealEligible,atlasSealCount,atlasSealBonus,reconcileAtlasSeals,awardAtlasSeals,startWaveForTier,echoStartSelected:()=>echoStartSelected,keepsakeWaves,milestoneKeepsake,reconcileMilestoneKeepsakes,canSellGear,maxWall,damage,socketValue,xpAdd,researchCost,randomGear,tierMilestone,tierMilestones,tierAdvanceWave,oathRank,oathCost,oathUnlocked,sigilMilestoneAmount,sigilLedgerSummary,renderSigilLedger,encounterDirector,encounterUnit,lostSignalWaves,lostSignal,lostSignalGuardians,cartographerRouteWaves,cartographerOath,activeCartographerOath,awardCartographerOath,explorerSetStatus,explorerSetLabel,activeLostSignal,awardLostSignal,renderLostSignalLedger,scoutSignalsSelected:()=>scoutSignalsSelected,setScoutSignalsSelected:v=>(scoutSignalsSelected=!!v),scoutRouteWaystone,scoutRouteOptions,selectedScoutRoute,selectScoutRoute,renderScoutRoutebook,selectedScoutRouteId:()=>selectedScoutRouteId,territoryVanguards,territoryVanguard,hasNativeVanguard,nativeMarchOrders,nativeMarchOrder,nativeMarchPosition,formationPosition,activeEncounterThreat,frontlineBreachRisk,frontlineFocus:()=>frontlineFocus,castFocus:()=>castFocus,castFocusKind:()=>castFocusKind,castFocusActive,castFocusColors,specialistTelegraph,currentSpecialistAlert,renderEncounterIntel,renderSiegeCodex,refreshHUD,advanceBattleVisuals,drawInterval,visualQualityProfiles,visualQualityKey,clarityLensKey,clarityLensEnabled:()=>clarityLensEnabled,setClarityLens,toggleClarityLens,syncClarityLens,visualQualityMode:()=>visualQuality,setVisualQuality,effectiveVisualHz,territoryWeatherCount,renderVisualSettings,toggleDeviceCheck,sampleDeviceCheck,deviceCheckMode,deviceCheckReport,deviceEnduranceProgress,deviceEnduranceStatus,recordDeviceEnduranceCheckpoint,restartDeviceEndurance,deviceCheckSnapshot:()=>deviceCheckState,copyDeviceCheck,battlefieldSnapshotName,shareBattlefieldFrame,battlefieldComparisonName,buildBattlefieldComparison,shareBattlefieldComparison,territoryVistas,territoryVista,drawTerritoryAtmosphere,territoryWeatherSignature,terrainBiomes,terrainColors,terrainRelicMotifs,terrainSceneSvg,territorySceneImage,territoryLore,territoryBossStaging,bossStageTemplates,bossStageEdges,heraldrySigils,fortressHeraldrySvg,fortressHeraldryImage,renderWorldAtlas,openWorldAtlas,closeWorldAtlas,stepWorldAtlas,toggleAtlasComparison,toggleAtlasZoom,atlasBossStageSvg,chooseAtlasBossStyle,toggleAtlasBossPhase,atlasWeatherSvg,toggleAtlasWeather,atlasWeatherSnapshot:()=>({enabled:atlasWeatherOn,tier:atlasCurrentTier}),atlasExportFilename,paintAtlasExport,shareAtlasArtwork,atlasBossSnapshot:()=>({style:atlasBossStyle,phase:atlasBossPhase,tier:atlasCurrentTier}),atlasPointerDown,atlasPointerMove,atlasPointerUp,atlasPointerCancel,updateTerritoryPreview,visibleTerritoryTier,collectAliveSorted,sortedRenderEnemies,sortedTargetEnemies,renderScratch:()=>renderEnemyScratch,targetScratch:()=>targetEnemyScratch,draw,loop,encounterKnowledgeBonus,encounterAdvice,allowedSpecialist,healShamanAllies,nearestShockTarget,shoot,recordShotTrail,shieldAuraReduction,thornWardReduction,rallyAuraFactor,threatPriority,chapterChallenge,relicChallenge,awardRelicChallenge,claimPendingRelics,attackInterval,encounterSpecialBonus,isSiegeBoss,sapperBlastDamage,specialEnemyMotion,bossCounterplay,specialistCast,specialistCounterplay,awardChapterChallenge,dominionTrial,dominionBonus,dominionSeals,dominionResonance,tierThreat,outerDepthPressure,tierReward,renderFirstWatch,renderDominionPreview,earlyWatchChapters,waveThreat,waveArmor,enemySpeedFactor,waveEnemyCount,waystoneForTier,ascCost,ascUnlocked,projectileCount,spawnEnemy,hurt,tick,rewardMilestone};requestAnimationFrame(loop);
+const recoveredKeepsakes=reconcileMilestoneKeepsakes(),recoveredSeals=reconcileAtlasSeals();if(saveRecoveryStatus==='recovered'||recoveredKeepsakes||recoveredSeals)save();resetDeviceCheck();initRun();syncBattleControls();syncClarityLens();refreshHUD();showLobby();if(window.__PK_TEST__)window.__PK_TEST_TOOLS__={treasury:{normalizeTreasury,boostIncome,passSteps,passReward,passClaimable,passReadyCount,claimPassStep,claimAllPass,buyProduct,restorePurchases,claimBonus,spoilsOffer,dailyDrop,captureSiegeSpoils,renderTreasury,renderTreasuryBar,tickTreasury,bands:PASS_BANDS,products:TREASURY_PRODUCTS,lastSpoils:()=>lastSpoils,setLastSpoils:v=>{lastSpoils=v;},setRun:o=>Object.assign(run,o)},encodeTransferCode,decodeTransferCode,cloudDecision,cloudSync,cloudResolve,cloudState:()=>cloudState,renderSaveTransferPanel,setRunPhase:v=>{run.phase=v;},trainCostAt:(id,rank)=>{const row=training.find(r=>r[0]===id);return row?trainCostAt(row,rank):null;},costRamp,tierStrengthOf,reconcileTierGates,workshopQuote,workshopData,trainQuote,stationQuote,researchQuote,saveWriteIssue:()=>saveWriteIssue,saveWriteBlocked:()=>saveWriteBlocked,saveRecoveryStatus:()=>saveRecoveryStatus,portableBackupFormat,newerCharacterSave,createVerifiedBackup,inspectBackupImport,backupImportSummary,renderPortableBackupPanel,earnedWaystones,nearestEarnedWaystone,selectEarnedWaystone,focusUnclaimedMilestone,renderWaystoneNavigator,resetWaystoneNavigation,selectedWaystoneWave:()=>selectedWaystoneWave,selectedMilestoneTarget:()=>selectedMilestoneTarget,siegeGuardKey,siegeGuard, siegeGuardSettings,setSiegeGuardOption,siegeGuardWaveRest,pauseForSiegeGuard,tick,bossTelegraph,syncBattleControls,cycleBattleSpeed,toggleBattlePause,pauseBattleInBackground,hasImportRecovery,validateProgressBackup,restoreProgressBackup,undoProgressImport,safetyBackupKey,siegeHistoryLimit,safeHistoryCount,earnedProgressTotals,normalizeSiegeHistory,siegeHistoryForTier,renderSiegeHistory,siegePlanData,siegePlanStatus,applySiegePlan,renderSiegePlans,breachResponseLedger,renderBreachResponseLedger,wavePressureSnapshot,startWavePressure,captureWavePressure,normalizeWavePressureSamples,wavePressureLedger,renderWavePressureLedger,battlePlanLedger,renderBattlePlanLedger,focusStances,focusStanceKey,normalizeFocusStance,selectedFocusStance:()=>selectedFocusStance,setFocusStance,renderFocusStances,focusTargetScore,enemyFocusOrder,recordFocusRedirect,recoveryCheckpointKey,recoveryCadence,recoveryDigest,parseCharacterRaw,readRecoveryCheckpoint,saveRecoverySummary,restoreVerifiedCheckpoint,renderSaveRecoveryPanel,damagedOriginalKey,damagedOriginalRaw,verifyPrimaryContinuity,onCharacterStorageChange,save,completeWave,beginWave,enterSiege,showLobby,retreatFromSiege,buildSiegeReport,renderSiegeReport,finishSiege,siegeReport:()=>lastSiegeReport,run:()=>run,p:()=>p,renderTierLobby,renderPanel,renderHeroHall,openTab,action,factionWarCouncil,trainingCouncil,warCouncilFit,warCouncilPlan,applyWarCouncil,renderWarCouncil,doctrineTacticModes,normalizeDoctrineTactic,chooseDoctrineTactic,doctrineTacticAssessment,doctrineCanCastNow,doctrineTacticEligible,renderDoctrineTactics,warChestOffers,purchaseWarChest,renderWarChest,fortitudeBreachWard,firstWatchHorizon,renderFirstWatchHorizon,firstWatchFrontiers,renderFirstWatchFrontiers,expeditionReadiness,renderExpeditionReadiness,longMarchLedger,renderLongMarchLedger,marchBuildAudit,renderMarchBuildAudit,essencePriceLadder,renderEssencePriceLadder,veteranWatchStrategy,renderVeteranWatchStrategy,veteranWatchEnvelope,renderVeteranWatchEnvelope,veteranClearRoutes,renderVeteranClearRoutes,recentVeteranRouteEvidence,veteranPioneerSweep,renderVeteranPioneerSweep,setVeteranRouteOrder,veteranRouteOrder:()=>veteranRouteOrder,setVeteranEnvelopePercent,veteranEnvelopePercent:()=>veteranEnvelopePercent,selectFrontierTier,outerFrontierTargets,renderOuterFrontierNavigator,outerDominionArrivalFactor,renderDominionArrivalNotice,spawnEnemy,prosperityInvestments,prosperityLedgerQuote,purchaseProsperityLedgerRank,renderProsperityLedger,breakthroughRallyQuote,purchaseBreakthroughRallyRank,renderBreakthroughRally,firstWatchInvestmentPaths,firstWatchInvestmentQuote,renderFirstWatchInvestmentPaths,purchaseFirstWatchInvestmentRank,councilTrainingOffers,purchaseCouncilTraining,renderCouncilQuartermaster,councilRecoveryAdvice,renderCouncilRecovery,combatPassiveData,passiveTrait,chooseCombatPassive,combatLoadoutNames,normalizeCombatLoadouts,saveCombatLoadout,loadoutReadiness,applyCombatLoadout,renderCombatLoadouts,combatDoctrineData,chosenDoctrine,chooseCombatDoctrine,doctrineCooldown,castCombatDoctrine,advanceCombatDoctrine,refreshDoctrineHud,awardFirstWatch,renderFirstWatch,earlyWatchChapters,storeEarnedRune,storeEarnedGear,claimPendingGear,gearSellPrice,completeGearSale,renderArmoryDrawer,isProtectedExplorerHeirloom,isProtectedMilestoneKeepsake,isProtectedEchoSignet,echoReturnWave,echoReturnEnemies,echoReturn,echoReturnEligible,activeEchoReturn,awardEchoReturn,atlasSealObjectiveCount,atlasSealBonusPerRealm,atlasSealBanner,atlasSealProgress,atlasSealEligible,atlasSealCount,atlasSealBonus,reconcileAtlasSeals,awardAtlasSeals,startWaveForTier,echoStartSelected:()=>echoStartSelected,keepsakeWaves,milestoneKeepsake,reconcileMilestoneKeepsakes,canSellGear,maxWall,damage,socketValue,xpAdd,researchCost,randomGear,tierMilestone,tierMilestones,tierAdvanceWave,oathRank,oathCost,oathUnlocked,sigilMilestoneAmount,sigilLedgerSummary,renderSigilLedger,encounterDirector,encounterUnit,lostSignalWaves,lostSignal,lostSignalGuardians,cartographerRouteWaves,cartographerOath,activeCartographerOath,awardCartographerOath,explorerSetStatus,explorerSetLabel,activeLostSignal,awardLostSignal,renderLostSignalLedger,scoutSignalsSelected:()=>scoutSignalsSelected,setScoutSignalsSelected:v=>(scoutSignalsSelected=!!v),scoutRouteWaystone,scoutRouteOptions,selectedScoutRoute,selectScoutRoute,renderScoutRoutebook,selectedScoutRouteId:()=>selectedScoutRouteId,territoryVanguards,territoryVanguard,hasNativeVanguard,nativeMarchOrders,nativeMarchOrder,nativeMarchPosition,formationPosition,activeEncounterThreat,frontlineBreachRisk,frontlineFocus:()=>frontlineFocus,castFocus:()=>castFocus,castFocusKind:()=>castFocusKind,castFocusActive,castFocusColors,specialistTelegraph,currentSpecialistAlert,renderEncounterIntel,renderSiegeCodex,refreshHUD,advanceBattleVisuals,drawInterval,visualQualityProfiles,visualQualityKey,clarityLensKey,clarityLensEnabled:()=>clarityLensEnabled,setClarityLens,toggleClarityLens,syncClarityLens,visualQualityMode:()=>visualQuality,setVisualQuality,effectiveVisualHz,territoryWeatherCount,renderVisualSettings,toggleDeviceCheck,sampleDeviceCheck,deviceCheckMode,deviceCheckReport,deviceEnduranceProgress,deviceEnduranceStatus,recordDeviceEnduranceCheckpoint,restartDeviceEndurance,deviceCheckSnapshot:()=>deviceCheckState,copyDeviceCheck,battlefieldSnapshotName,shareBattlefieldFrame,battlefieldComparisonName,buildBattlefieldComparison,shareBattlefieldComparison,territoryVistas,territoryVista,drawTerritoryAtmosphere,territoryWeatherSignature,terrainBiomes,terrainColors,terrainRelicMotifs,terrainSceneSvg,territorySceneImage,territoryLore,territoryBossStaging,bossStageTemplates,bossStageEdges,heraldrySigils,fortressHeraldrySvg,fortressHeraldryImage,renderWorldAtlas,openWorldAtlas,closeWorldAtlas,stepWorldAtlas,toggleAtlasComparison,toggleAtlasZoom,atlasBossStageSvg,chooseAtlasBossStyle,toggleAtlasBossPhase,atlasWeatherSvg,toggleAtlasWeather,atlasWeatherSnapshot:()=>({enabled:atlasWeatherOn,tier:atlasCurrentTier}),atlasExportFilename,paintAtlasExport,shareAtlasArtwork,atlasBossSnapshot:()=>({style:atlasBossStyle,phase:atlasBossPhase,tier:atlasCurrentTier}),atlasPointerDown,atlasPointerMove,atlasPointerUp,atlasPointerCancel,updateTerritoryPreview,visibleTerritoryTier,collectAliveSorted,sortedRenderEnemies,sortedTargetEnemies,renderScratch:()=>renderEnemyScratch,targetScratch:()=>targetEnemyScratch,draw,loop,encounterKnowledgeBonus,encounterAdvice,allowedSpecialist,healShamanAllies,nearestShockTarget,shoot,recordShotTrail,shieldAuraReduction,thornWardReduction,rallyAuraFactor,threatPriority,chapterChallenge,relicChallenge,awardRelicChallenge,claimPendingRelics,attackInterval,encounterSpecialBonus,isSiegeBoss,sapperBlastDamage,specialEnemyMotion,bossCounterplay,specialistCast,specialistCounterplay,awardChapterChallenge,dominionTrial,dominionBonus,dominionSeals,dominionResonance,tierThreat,outerDepthPressure,tierReward,renderFirstWatch,renderDominionPreview,earlyWatchChapters,waveThreat,waveArmor,enemySpeedFactor,waveEnemyCount,waystoneForTier,ascCost,ascUnlocked,projectileCount,spawnEnemy,hurt,tick,rewardMilestone};requestAnimationFrame(loop);
 })();

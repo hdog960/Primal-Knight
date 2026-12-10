@@ -3821,3 +3821,52 @@ body.coach-active #battlePauseStatus{display:none!important}
 .save-conflict{display:grid;gap:6px;margin:6px 0 4px}
 .save-conflict span{display:block;padding:8px 10px;border:1px solid #5b6f6c;border-radius:4px;font:700 12px Arial,sans-serif;color:#e8dcc2;background:#121b1e}
 @media (max-width:380px){.save-transfer-actions{grid-template-columns:1fr}}
+
+/* Royal Treasury (Fortress → Treasury) and the lobby rewards bar. */
+.treasury-panel{display:grid;gap:13px}
+.treasury-section{padding:14px 15px;border:1px solid rgba(192,158,99,.48);border-radius:11px;
+ background:linear-gradient(135deg,rgba(27,44,48,.97),rgba(17,31,43,.98));color:#e9e1d0}
+.treasury-section h3{margin:0;font:700 16px Georgia,serif;letter-spacing:.05em;color:#edd097}
+.treasury-section>p{font:13px/1.5 Arial,sans-serif;color:#c3d6d1;margin:7px 0 11px}
+.treasury-panel button{border:2px solid #c39b62;background:linear-gradient(#8b6238,#65412a);color:#ffedcb;
+ font:bold 11px Arial,sans-serif;letter-spacing:.5px;padding:8px 10px;min-height:40px;box-shadow:inset 0 2px #eed39f3f,0 2px #221a1b}
+.treasury-panel button:disabled{filter:saturate(.3);opacity:.56;cursor:not-allowed}
+.bonus-rows{display:grid;gap:8px}
+.bonus-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 11px;border:1px solid #5b6f6c;border-radius:6px;background:#121b1e}
+.bonus-row strong{display:block;font:800 12px Arial,sans-serif;letter-spacing:.07em;color:#f1d293}
+.bonus-row small{display:block;margin-top:3px;font:12px/1.4 Arial,sans-serif;color:#b9cbc6}
+.bonus-row button{min-width:128px}
+.pass-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pass-tabs button{background:#202d39;border:1px solid #70654e;color:#d7c7a8;box-shadow:none}
+.pass-tabs button.selected{background:linear-gradient(#66482e,#382d2b);border-color:#e5bc78;color:#ffe6ad}
+.pass-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.pass-actions button{flex:1 1 180px}
+.pass-actions small{flex:1 1 180px;font:12px/1.4 Arial,sans-serif;color:#9fb3ae}
+.pass-band{border:1px solid #4b5c5a;border-radius:6px;overflow:hidden}
+.pass-head,.pass-row{display:grid;grid-template-columns:74px minmax(0,1fr) minmax(0,1fr)}
+.pass-head{background:#0d1518;font:800 10px Arial,sans-serif;letter-spacing:.12em;color:#d9b977}
+.pass-head span{padding:6px 8px}.pass-head span:first-child{grid-column:2}
+.pass-row{border-top:1px solid #26332f;background:#101719;opacity:.72}
+.pass-row.reached{opacity:1;background:#14201f}
+.pass-row>b{padding:8px;font:800 11px Arial,sans-serif;color:#e8dcc2;border-right:1px solid #26332f}
+.pass-row>b small{display:block;margin-top:2px;font:600 10px Arial,sans-serif;color:#9fb3ae}
+.pass-cell{display:flex;flex-direction:column;justify-content:space-between;gap:5px;padding:7px 8px;min-width:0}
+.pass-cell.paid{background:rgba(201,151,72,.08);border-left:1px solid #26332f}
+.pass-cell small{font:11px/1.35 Arial,sans-serif;color:#c9d6d2;overflow-wrap:anywhere}
+.pass-cell.claimed small{color:#7c8f8a;text-decoration:line-through}
+.pass-cell button{min-height:32px;padding:5px 8px}
+.pass-state{font:700 10px Arial,sans-serif;color:#8ea39e}.pass-state.done{color:#9dd8b4;font-size:13px}
+.treasury-offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.treasury-offer{display:flex;flex-direction:column;gap:8px;padding:12px;border:2px solid #896d46;border-radius:8px;background:linear-gradient(155deg,#2b3741f2,#192533f7 65%,#12202a)}
+.treasury-offer.owned{border-color:#5d8a6c}
+.treasury-offer h4{margin:0;font:700 15px Georgia,serif;color:#ffe5b4;letter-spacing:.04em}
+.treasury-offer ul{margin:0;padding-left:18px;font:12px/1.5 Arial,sans-serif;color:#c6c7ba;flex:1}
+.treasury-restore{margin-top:10px;width:100%}
+.treasury-note{font:12px/1.5 Arial,sans-serif;color:#9fb3ae;margin:10px 0 0}
+.treasury-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px;}
+.treasury-bar[hidden]{display:none}
+.treasury-bar button{flex:1 1 200px;min-height:42px;border:2px solid #e0b46b;background:linear-gradient(#7b5530,#4c3222);color:#ffe9bd;
+ font:800 11px Arial,sans-serif;letter-spacing:.06em;box-shadow:inset 0 2px #eed39f3f,0 2px #221a1b}
+.treasury-bar button:disabled{opacity:.55}
+.treasury-banner-tag{padding:8px 10px;border:1px solid #6f8f6e;border-radius:4px;font:800 11px Arial,sans-serif;color:#bfe3bd;background:#132017}
+@media (max-width:420px){.bonus-row{grid-template-columns:1fr}.bonus-row button{width:100%}.pass-head,.pass-row{grid-template-columns:62px minmax(0,1fr) minmax(0,1fr)}}

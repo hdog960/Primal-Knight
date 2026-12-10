@@ -33,10 +33,12 @@ Goal: release on the iPhone App Store.
 
 - Done: offline play, auto-updating web build, platform bridge with stable
   Game Center achievement ids (`pk.t<tier>.w<wave>`, `pk.level<n>`), save events
-  for a native/iCloud mirror.
-- To do: Capacitor wrapper project, 1024×1024 app icon (current icon is 180 px),
-  Apple Developer account, privacy policy, store screenshots, in-app purchases
-  only if the game is monetized.
+  for a native/iCloud mirror, iCloud save sync, and the Royal Treasury (Milestone
+  Pass, Starter Pack, Royal Charter, optional rewarded ads) waiting on native plugins.
+- To do: Capacitor wrapper project with CloudSave, Store (StoreKit) and RewardedAds
+  plugins, the five products in App Store Connect, 1024×1024 app icon (current icon
+  is 180 px), Apple Developer account, privacy policy and App Privacy labels (ads),
+  store screenshots.
 
 ## Changes and rules
 
