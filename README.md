@@ -36,7 +36,7 @@ Goal: release on the iPhone App Store.
   for a native/iCloud mirror, iCloud save sync, and the Royal Treasury (Milestone
   Pass, Starter Pack, Royal Charter, optional rewarded ads) waiting on native plugins.
 - To do: Capacitor wrapper project with CloudSave, Store (StoreKit) and RewardedAds
-  plugins, the five products in App Store Connect, 1024×1024 app icon (current icon
+  plugins, the six products in App Store Connect, 1024×1024 app icon (current icon
   is 180 px), Apple Developer account, privacy policy and App Privacy labels (ads),
   store screenshots.
 

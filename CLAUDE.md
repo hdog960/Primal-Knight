@@ -72,7 +72,8 @@ ships to players.
 
 - Royal Treasury (Fortress → Treasury, `renderTreasury()`; lobby `#treasuryBar`): Milestone Pass
   (3 bands of 10 tiers, a step at half the gate and at the gate, free + paid lane, never expires),
-  Starter Pack $4.99, Royal Charter $9.99 (+10% Gold/Essence, bonuses without ads), passes $4.99.
+  every offer $4.99: Starter Pack, Royal Charter (+10% Gold/Essence), Herald's Seal (`noads`: bonuses
+  without ads, daily drop doubled, 2 h War Banner on purchase), and each pass.
   Prices in `TREASURY_PRODUCTS` are fallbacks; the store's own prices win. Purchases go through
   `PKPlatform.store`, ads through `PKPlatform.ads` (native only; see platform.js for the plugin
   contract). Optional ad bonuses: spoils (+50% of a siege, capped at 5 min of its income, 3/day),

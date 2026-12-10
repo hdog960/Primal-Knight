@@ -44,7 +44,7 @@ const fakeAds = () => { const a = { shown: [], answer: true, show: async placeme
   const T = web.h.treasury, p = web.h.p();
   assert.equal(T.bands.length, 3);
   for (const band of T.bands) assert.equal(T.passSteps(band).length, 20, 'Ten tiers, two steps each');
-  assert.deepEqual([...Object.values(T.products).map(x => x.price)], ['$4.99', '$9.99', '$4.99', '$4.99', '$4.99'], 'Starter $4.99, Charter $9.99, each pass $4.99');
+  assert.deepEqual([...Object.values(T.products).map(x => x.price)], ['$4.99', '$4.99', '$4.99', '$4.99', '$4.99', '$4.99'], 'Every offer is $4.99');
   const steps1 = T.passSteps(T.bands[0]);
   assert.deepEqual([...steps1.slice(0, 4).map(s => s.wave)], [50, 100, 75, 150], 'Halfway and gate wave of each tier');
   assert.deepEqual([...T.passSteps(T.bands[2]).slice(-2).map(s => s.wave)], [250, 500]);
@@ -109,15 +109,26 @@ const fakeAds = () => { const a = { shown: [], answer: true, show: async placeme
   assert.equal(A.boostIncome('knowledge', 1000), 1000, 'Knowledge is not boosted');
   ads.shown.length = 0;
   assert.equal(await A.claimBonus('banner'), true);
-  assert.equal(ads.shown.length, 0, 'Charter holders claim bonuses without ads');
+  assert.equal(ads.shown.length, 1, 'The Charter alone does not remove ads');
   assert.equal(A.boostIncome('gold', 1000), 1350, 'Charter + War Banner');
+
+  // ---- Herald's Seal: no ads, plus a doubled supply drop and 2 hours of banner ----------------------
+  const dropBefore = A.dailyDrop().gold;
+  ap.treasury.banner = 0;
+  assert.equal(await A.buyProduct('noads'), 'bought');
+  assert.equal(ap.treasury.banner, 7200, "Herald's Seal: 2 hours of War Banner right away");
+  assert(Math.abs(A.dailyDrop().gold - dropBefore * 2) <= dropBefore * 0.02, "Herald's Seal: daily supply drop doubled");
+  ads.shown.length = 0;
+  assert.equal(await A.claimBonus('drop'), true);
+  assert.equal(ads.shown.length, 0, "Herald's Seal: bonuses claimed instantly, no ad");
+  assert(/CLAIM/.test(A.renderTreasury()) && !/WATCH AD/.test(A.renderTreasury()));
 
   // ---- restore on a new device ------------------------------------------------------------------
   const phone2 = world(new Map(), { store, ads: fakeAds() });
   const B = phone2.h.treasury, bp = phone2.h.p();
   const gold0 = bp.gold;
-  assert.equal(await B.restorePurchases(), 3, 'Pass I, Starter Pack and Charter restored');
-  assert.equal(bp.purchases.charter && bp.purchases.pass1 && bp.purchases.starter, true);
+  assert.equal(await B.restorePurchases(), 4, "Pass I, Starter Pack, Charter and Herald's Seal restored");
+  assert.equal(bp.purchases.charter && bp.purchases.noads && bp.purchases.pass1 && bp.purchases.starter, true);
   assert.equal(bp.gold - gold0, 5000, 'A fresh save gets its Starter Pack contents');
 
   // ---- optional ads (no Charter) ---------------------------------------------------------------

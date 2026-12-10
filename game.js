@@ -401,7 +401,8 @@ function renderSaveTransferPanel(){
    Nothing here is random and nothing expires: the pass advances with tier progress, not a calendar. */
 const TREASURY_PRODUCTS={
  starter:{productId:'pk.starter',name:'STARTER PACK',price:'$4.99'},
- charter:{productId:'pk.charter',name:'ROYAL CHARTER',price:'$9.99'},
+ charter:{productId:'pk.charter',name:'ROYAL CHARTER',price:'$4.99'},
+ noads:{productId:'pk.noads',name:"HERALD'S SEAL",price:'$4.99'},
  pass1:{productId:'pk.pass.1',name:'MILESTONE PASS I',price:'$4.99'},
  pass2:{productId:'pk.pass.2',name:'MILESTONE PASS II',price:'$4.99'},
  pass3:{productId:'pk.pass.3',name:'MILESTONE PASS III',price:'$4.99'}
@@ -425,7 +426,8 @@ function storeAdapter(){const s=window.PKPlatform&&window.PKPlatform.store;retur
 function adsAdapter(){const a=window.PKPlatform&&window.PKPlatform.ads;return a&&typeof a.show==='function'?a:null;}
 function ownsProduct(key){return !!p.purchases[key];}
 function hasCharter(){return ownsProduct('charter');}
-function bonusesAvailable(){return hasCharter()||!!adsAdapter();}
+function adFree(){return ownsProduct('noads');}
+function bonusesAvailable(){return adFree()||!!adsAdapter();}
 // Every siege income source that the bonuses touch goes through here. With no Charter and no
 // banner the multiplier is exactly 1, so balance and tests are unchanged.
 function boostIncome(kind,amount){
@@ -489,6 +491,7 @@ function grantProduct(key,restoring=false){
  const already=ownsProduct(key);
  p.purchases[key]=true;
  if(key==='starter'&&!already)grantBundle({...STARTER_CONTENTS,gear:3});
+ if(key==='noads'&&!already)grantBundle({banner:7200});
  return !already||!restoring;
 }
 async function buyProduct(key){
@@ -517,9 +520,9 @@ async function loadStorePrices(){
  try{const prices=await store.products(Object.values(TREASURY_PRODUCTS).map(x=>x.productId));if(prices&&typeof prices==='object')treasuryPrices=prices;}catch(error){}
 }
 function productPrice(key){const product=TREASURY_PRODUCTS[key];return treasuryPrices[product.productId]||product.price;}
-// Optional bonuses: a Charter holder claims with one tap; everyone else may watch an ad. Never forced.
+// Optional bonuses: a Herald's Seal holder claims with one tap; everyone else may watch an ad. Never forced.
 async function earnBonus(placement){
- if(hasCharter())return true;
+ if(adFree())return true;
  const ads=adsAdapter();if(!ads||treasuryBusy)return false;
  treasuryBusy=true;
  try{return !!(await ads.show(placement));}catch(error){return false;}
@@ -535,7 +538,8 @@ function spoilsOffer(){
 function dailyDrop(){
  const tier=clamp(Math.floor(Number(p.unlockedTier)||1),1,MAX_TIER),wave=Math.max(10,Number(p.bestByTier[tier])||0);
  const b=baseWaveIncome(tier,wave);
- return {gold:roundReward(b.gold*4),essence:roundReward(b.essence*4),knowledge:roundReward(b.knowledge*4)};
+ const n=adFree()?8:4;
+ return {gold:roundReward(b.gold*n),essence:roundReward(b.essence*n),knowledge:roundReward(b.knowledge*n)};
 }
 function dailyDropReady(){return p.treasury.dropDay!==treasuryToday();}
 async function claimBonus(kind){
@@ -552,7 +556,7 @@ async function claimBonus(kind){
 }
 function bannerOffered(){return p.treasury.banner<=BANNER_CAP-BANNER_STEP&&p.treasury.bannersToday<BANNERS_PER_DAY;}
 function bannerText(){const m=Math.ceil(p.treasury.banner/60);return m>=60?Math.floor(m/60)+'H '+(m%60?m%60+'M':''):m+'M';}
-function bonusButtonLabel(text){return (hasCharter()?'✦ CLAIM ':'▶ WATCH AD · ')+text;}
+function bonusButtonLabel(text){return (adFree()?'✦ CLAIM ':'▶ WATCH AD · ')+text;}
 function renderBonusRows(){
  if(!bonusesAvailable())return '';
  treasuryRollDay();
@@ -595,7 +599,7 @@ function renderTreasury(){
  if(treasuryBand===null){const frontier=PASS_BANDS.findIndex(b=>p.unlockedTier<=b.to);treasuryBand=frontier<0?2:frontier;}
  const band=PASS_BANDS[treasuryBand];
  let html='<section class="treasury-panel">';
- if(bonusesAvailable())html+=`<div class="treasury-section"><h3>✦ OPTIONAL BONUSES</h3><p>${hasCharter()?'Your Royal Charter claims these with one tap.':'Watch a short ad only if you want the bonus. Nothing is lost by skipping.'}</p>${renderBonusRows()}</div>`;
+ if(bonusesAvailable())html+=`<div class="treasury-section"><h3>✦ OPTIONAL BONUSES</h3><p>${adFree()?"The Herald's Seal claims these with one tap, no ads.":'Watch a short ad only if you want the bonus. Nothing is lost by skipping.'}</p>${renderBonusRows()}</div>`;
  html+=`<div class="treasury-section"><h3>✦ MILESTONE PASS</h3><p>Rewards for reaching the halfway wave and the gate in every tier. The free lane is yours; each pass adds a richer lane for ten tiers. Passes never expire.</p>
   <div class="pass-tabs">${PASS_BANDS.map((b,i)=>`<button type="button" data-treasury="band:${i}" class="${i===treasuryBand?'selected':''}">TIERS ${roman(b.from)}–${roman(b.to)}</button>`).join('')}</div>
   <div class="pass-actions">${ready?`<button type="button" data-treasury="claimAll">CLAIM ALL READY · ${ready}</button>`:'<small>No rewards ready yet. Push deeper to fill the track.</small>'}
@@ -603,7 +607,8 @@ function renderTreasury(){
   ${renderPassBand(band)}</div>`;
  html+=`<div class="treasury-section"><h3>✦ ROYAL OFFERS</h3><div class="treasury-offers">
   ${renderProductCard('starter',['5,000 Gold · 1,500 Essence · 600 Knowledge','3 skill points · 10 Sigils','An Epic piece of gear','2 hours of War Banner','One purchase only'])}
-  ${renderProductCard('charter',['+10% Gold and Essence from every siege, forever','Optional bonuses with one tap, no ads','One purchase, yours for good'])}
+  ${renderProductCard('charter',['+10% Gold and Essence from every siege, forever','One purchase, yours for good'])}
+  ${renderProductCard('noads',['No ads: every optional bonus claimed instantly','Daily supply drop doubled','2 hours of War Banner right away','One purchase, yours for good'])}
  </div>${store?'<button type="button" class="treasury-restore" data-treasury="restore">RESTORE PURCHASES</button>':'<p class="treasury-note">Purchases and optional ads arrive with the App Store version. The free Milestone Pass lane works now.</p>'}</div>`;
  return html+'</section>';
 }

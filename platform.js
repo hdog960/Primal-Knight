@@ -60,8 +60,8 @@
 
   // In-app purchases (native app only). The native project provides a Store plugin backed by
   // StoreKit: products({ ids }) -> { prices: { id: '$4.99' } }, purchase({ id }) -> { ok },
-  // restore() -> { owned: [id] }. Product ids: pk.starter, pk.charter, pk.pass.1, pk.pass.2,
-  // pk.pass.3 (all non-consumable). On the website this stays null and nothing can be bought.
+  // restore() -> { owned: [id] }. Product ids: pk.starter, pk.charter, pk.noads, pk.pass.1,
+  // pk.pass.2, pk.pass.3 (all non-consumable). On the website this stays null and nothing can be bought.
   var storePlugin = plugins.Store;
   var store = native && storePlugin && storePlugin.purchase ? {
     products: function (ids) {
