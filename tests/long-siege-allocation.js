@@ -91,6 +91,6 @@ h.shoot(target,20);assert.equal(run.shots.length,48,'Excess projectile cannot ex
 assert.equal(JSON.stringify(p),baseline,'Hotpath tests never mutate permanent currency or saved progression');
 assert.equal(saved.primal_knight_onslaught_save_v1,undefined,'Hotpath tests do not write saves');
 assert(!source.includes('s.trail.push([s.x,s.y])'),'Per-frame projectile pair allocations removed');
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),'Safari asset versions match the new release');
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),'Safari asset versions match the new release');
 console.log('PASS: 3,850 specialist choices vs legacy, 240 stable shaman rituals, 350 chain-target comparisons, 400 ring-trail updates and 48-shot cap; no permanent save changes.');
 console.log('LIMIT: reduced allocations are source/logic verified, not a measured iPhone FPS, battery or temperature result.');

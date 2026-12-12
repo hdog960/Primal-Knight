@@ -24,7 +24,7 @@ function world(seed0,source){
  vm.runInNewContext(game,sandbox,{filename:'game.js'});assert(sandbox.window.__PK_TEST_TOOLS__);
  return {h:sandbox.window.__PK_TEST_TOOLS__,el,store};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(css.includes('.watch-frontiers-grid')&&css.includes('.watch-frontier-card button{'));
 assert(css.includes('@media(max-width:610px){.watch-frontiers-grid{grid-template-columns:1fr}'));
 assert(css.includes('min-height:44px'),'Touch navigation must be no smaller than 44px');

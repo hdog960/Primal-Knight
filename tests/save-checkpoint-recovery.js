@@ -29,7 +29,7 @@ function boot(store={},blockedKey=null){
  vm.runInNewContext(js,ctx,{filename:'game.js'});
  return {h:ctx.window.__PK_TEST_TOOLS__,store,el};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(css.includes('.save-recovery-panel'));
 const fresh=boot(),{h,store}=fresh;
 assert.equal(h.saveRecoverySummary().status,'healthy');

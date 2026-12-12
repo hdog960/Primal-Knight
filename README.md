@@ -11,9 +11,10 @@ copies update themselves after each release and keep working offline.
 ## Status
 
 Late alpha. All core systems work (30 territories, upgrades, gear, runes, saves) and
-100+ automated tests pass. Remaining before beta: a full polish pass on every screen,
-late-game balance (Tiers XVII–XXX are untested by real play), and real playtesting.
-Goal: release on the iPhone App Store.
+100+ automated tests pass. Every screen had a polish pass in Dec 2026 (portrait 393/375,
+landscape 844). Remaining before beta needs the owner: real playtesting, including the
+late-game balance of Tiers XVII–XXX, which no person has played yet. Goal: release on the
+iPhone App Store.
 
 ## Project layout
 
@@ -27,18 +28,20 @@ Goal: release on the iPhone App Store.
 | `assets/` | Art; `foreground.png` is the wall/hero layer |
 | `tests/` | Node test scripts (`node tests/<name>.js`) |
 | `tools/stamp-build.py` | Run before every push (see CLAUDE.md) |
+| `store/` | App Store material: screenshots, achievement list and images, privacy policy draft (see `store/README.md`) |
+| `tools/art/` | Scripts for the app icon, store screenshots, achievement images |
 | `docs/` | Design notes, `VISION.md`, and `HISTORY.md` (old progress log) |
 
 ## App Store readiness
 
-- Done: offline play, auto-updating web build, platform bridge with stable
-  Game Center achievement ids (`pk.t<tier>.w<wave>`, `pk.level<n>`), save events
-  for a native/iCloud mirror, iCloud save sync, and the Royal Treasury (Milestone
-  Pass, Starter Pack, Royal Charter, optional rewarded ads) waiting on native plugins.
-- To do: Capacitor wrapper project with CloudSave, Store (StoreKit) and RewardedAds
-  plugins, the six products in App Store Connect, 1024×1024 app icon (current icon
-  is 180 px), Apple Developer account, privacy policy and App Privacy labels (ads),
-  store screenshots.
+- Done: offline play, auto-updating web build, platform bridge, 73 curated Game Center
+  achievements (Game Center allows 100) with their images, save events for a native/iCloud
+  mirror, iCloud save sync, the Royal Treasury (six $4.99 products, optional rewarded ads)
+  waiting on native plugins, the 1024×1024 app icon (`assets/app-icon-1024.png`), five
+  6.9-inch store screenshots, listing text and a privacy policy draft.
+- Needs the owner: Apple Developer account, a Mac with Xcode for the Capacitor wrapper
+  (CloudSave, Store and RewardedAds plugins), an ad network choice, the finished privacy
+  policy, and creating the products and achievements in App Store Connect.
 
 ## Changes and rules
 

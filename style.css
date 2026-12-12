@@ -3870,3 +3870,29 @@ body.coach-active #battlePauseStatus{display:none!important}
 .treasury-bar button:disabled{opacity:.55}
 .treasury-banner-tag{padding:8px 10px;border:1px solid #6f8f6e;border-radius:4px;font:800 11px Arial,sans-serif;color:#bfe3bd;background:#132017}
 @media (max-width:420px){.bonus-row{grid-template-columns:1fr}.bonus-row button{width:100%}.pass-head,.pass-row{grid-template-columns:62px minmax(0,1fr) minmax(0,1fr)}}
+
+/* 2026-12-11 polish pass (portrait 393/375 and landscape 844 audit) */
+/* The ✦ header ornaments sat on the first letter of hub titles and on the close button in landscape too. */
+@media (max-width:1050px), (orientation:landscape) and (max-height:460px) {
+  .panel-head::before, .panel-head::after { display:none; }
+}
+/* Milestone Pass band tabs: "TIERS XXI–XXX" no longer wraps onto two lines on phones. */
+.pass-tabs button { white-space:nowrap; letter-spacing:.3px; padding-left:4px; padding-right:4px; }
+/* Level tag under the battle scene: XP stays on one line instead of breaking after the slash. */
+.hero-tag span { white-space:nowrap; }
+/* Small phones (iPhone SE): the territory name in the battle HUD fits on two lines, not three. */
+@media (max-width:389px) and (orientation:portrait) { #battlefield #stageName { font-size:11px; line-height:1.2; } }
+/* Portrait battle: on tall phones the free space was one empty block between the skill tags and the
+   controls. Split it above and below the HUD/scene stack so the battle sits in the middle of the
+   screen; the controls stay docked at the bottom. */
+@media (orientation:portrait) {
+  #battlefield.battlefield { grid-template-rows:minmax(0,.8fr) auto auto auto auto auto auto auto minmax(8px,1fr) auto; }
+  #battlefield > .hud-top { grid-row:2; }
+  #battlefield > .milestone-hint { grid-row:3; }
+  #battlefield > .encounter-ribbon { grid-row:4; }
+  #battlefield > canvas#game, #battlefield > .combat-msg, #battlefield > .battle-paused { grid-row:5; }
+  #battlefield > .boss-hud { grid-row:6; }
+  #battlefield > .doctrine-hud, #battlefield > .hero-tag { grid-row:7; }
+  #battlefield > .siege-guard-status { grid-row:8; }
+  #battlefield > .fight-actions { grid-row:10; }
+}

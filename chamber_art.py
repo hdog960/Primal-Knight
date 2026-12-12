@@ -5,7 +5,7 @@ art/source_composition.png and the game's own original sprite assets.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageEnhance
-import math, random
+import math, random, sys
 ROOT=Path(__file__).resolve().parent
 SRC=Image.open(ROOT/'art/source_composition.png').convert('RGBA')
 HERO=Image.open(ROOT/'assets/hero.png').convert('RGBA')
@@ -23,7 +23,8 @@ TINTS={
  'runes':('#211d3e','#ad96ef','#dacbff'),
  'stations':('#202f32','#83e2bc','#deedd2'),
  'suppression':('#382127','#ec8576','#efb8a8'),
- 'settings':('#253246','#aecbde','#e5eaf2')}
+ 'settings':('#253246','#aecbde','#e5eaf2'),
+ 'treasury':('#2f2617','#f3c14e','#f7dc8f')}
 
 def rgb(h):return tuple(int(h[i:i+2],16) for i in (1,3,5))
 def layer(src,sz,brightness=1,contrast=1):
@@ -146,6 +147,15 @@ def make_room(key,main_icon,accent,extras):
         vial=layer(ICONS['research'],(222,190));blend(ground,vial,(211,339))
         book=layer(ICONS['skills'],(180,150));blend(ground,book,(325,568))
         rune=layer(ICONS['runes'],(130,108));blend(ground,rune,(130,592))
+    elif key=='treasury':
+        # The Midas coin projector from the source illustration, the gold coin and the pass ticket.
+        glow(ground,(320,430),262,'#ffc24a',.6)
+        midas=feather_cut((430,466,560,610),(330,365),26)
+        blend(ground,midas,(155,262))
+        coin=feather_cut((404,13,442,51),(118,118),14)
+        blend(ground,coin,(112,618))
+        ticket=feather_cut((1214,18,1264,54),(152,110),12,angle=-8)
+        blend(ground,ticket,(376,612))
     else:
         glow(ground,(315,405),230,'#a7cbe3',.4)
         blend(ground,layer(ICONS['hero'],(280,235)),(185,302))
@@ -167,9 +177,12 @@ def make_room(key,main_icon,accent,extras):
     palette.save(OUT/(key+'.webp'),format='WEBP',quality=88,method=6)
     print(key, (OUT/(key+'.webp')).stat().st_size)
 
-for name,icon,accent,extras in [(x,None,None,None) for x in TINTS]:make_room(name,icon,accent,extras)
+# python3 chamber_art.py            rebuilds every chamber; python3 chamber_art.py treasury  rebuilds only the named ones
+only=[a for a in sys.argv[1:] if a in TINTS]
+for name in (only or TINTS):make_room(name,None,None,None)
+if only:sys.exit(0)
 # contact sheet to QA all nine chamber scenes
-im=Image.new('RGB',(9*210,280),'#141d28')
+im=Image.new('RGB',(len(TINTS)*210,280),'#141d28')
 for idx,key in enumerate(TINTS):
     s=Image.open(OUT/(key+'.webp')).resize((200,272))
     im.paste(s,(idx*210+5,4))

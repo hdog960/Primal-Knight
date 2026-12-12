@@ -18,7 +18,7 @@ const sandbox={Math,Image,Date,Blob,console,confirm(){return true},window:{__PK_
 vm.runInNewContext(src,sandbox,{filename:'game.js'});
 const h=sandbox.window.__PK_TEST_TOOLS__,p=h.p(),run=h.run();
 const saved=JSON.stringify(p),priorStorage=JSON.stringify(storage);
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(css.includes('.encounter-ribbon[data-breach="true"]'));
 assert.equal(h.frontlineBreachRisk(),null,'No proximity warning outside fighting');
 const make=(x,y,extras={})=>({x,y,type:'goblin',hp:100,max:100,dead:false,...extras});

@@ -34,7 +34,7 @@ const sandbox={Image,Math,Date,Blob,console,confirm(){return true},
 vm.runInNewContext(js,sandbox,{filename:'game.js'});
 const h=sandbox.window.__PK_TEST_TOOLS__,player=h.p(),run=h.run();
 const saveFingerprint=()=>JSON.stringify(player),before=saveFingerprint(),count=created;
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 for(const id of ['atlasBossStage','atlasBossNone','atlasBossIron','atlasBossEmber','atlasBossRift','atlasBossBeast','atlasBossPhase','atlasBossStatus'])
  assert(html.includes('id="'+id+'"'),'Required view-only selector '+id);
 assert(html.indexOf('id="atlasMatte"')<html.indexOf('id="atlasBossStage"'));

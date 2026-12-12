@@ -27,7 +27,7 @@ function world(seed0=1520,source){
  assert(box.window.__PK_TEST_TOOLS__,'Original game QA hooks remain available');
  return {h:box.window.__PK_TEST_TOOLS__,store,el};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27'),
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'style.css','0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27'),
  'Live shell must reference the current version');
 assert(css.includes('.siege-plans-grid')&&css.includes('min-height:48px')&&css.includes('@media(max-width:820px){.siege-plans-grid{grid-template-columns:1fr}'));
 const instance=world(),h=instance.h,p=h.p(),r=h.run();

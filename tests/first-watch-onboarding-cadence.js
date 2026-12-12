@@ -24,7 +24,7 @@ function world(initialSeed){
  vm.runInNewContext(js,env,{filename:'game.js'});
  return {h:env.window.__PK_TEST_TOOLS__,store,el};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 const base=world(11601),schedule=base.h.earlyWatchChapters;
 assert.equal(schedule.length,16,'Original sixteen finite First Watch chapters retained');
 assert.equal(schedule[0][0],2,'First Blood must arrive at two real active minutes');

@@ -82,7 +82,7 @@ assert.equal(h.openWorldAtlas(30),false,'Cannot open the art modal during live s
 r.phase='ready';
 assert(css.includes('.world-atlas[hidden]')&&css.includes('.atlas-scene .atlas-matte'),'Composited full-battle illustration and hidden rules exist');
 assert(css.includes('max-height:460px')&&css.includes('min-height:44px'),'Responsive narrow/landscape layout and touch targets are present');
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),
  'Home Screen Safari picks up the next game release');
 console.log('PASS: all 30 locked/unlocked territories have view-only full-layer illustrations, correct original Tier I, navigable boundaries, 2 SVG image types, no original-tier select/reward change, no canvas cache churn, Escape/close and iPhone layout.');
 console.log('LIMIT: art quality and GPU thermals still need real iPhone device testing.');

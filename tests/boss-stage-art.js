@@ -28,7 +28,7 @@ const sandbox={Math,Date,Image,Blob,console,confirm(){return true},
  URL:{createObjectURL(){return'blob:test'},revokeObjectURL(){}}};
 vm.runInNewContext(game,sandbox,{filename:'game.js'});
 const h=sandbox.window.__PK_TEST_TOOLS__,run=h.run(),player=h.p(),before=JSON.stringify(player);
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert.deepEqual(Object.keys(h.bossStageTemplates).sort(),['beast','ember','iron','rift']);
 assert.equal(h.bossStageEdges.length,8);
 for(const list of Object.values(h.bossStageTemplates)){

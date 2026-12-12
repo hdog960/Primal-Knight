@@ -7,8 +7,9 @@ ships to players.
 
 ## Shipping (every push to main)
 
-1. `python3 tools/stamp-build.py` — stamps one new build id into
-   `<meta name="pk-build">`, `game.js?v=` and `style.css?v=`. Installed Home Screen
+1. `python3 tools/stamp-build.py [x.y.z]` — stamps one new build id into
+   `<meta name="pk-build">`, `game.js?v=`, `audio.js?v=`, `style.css?v=` and the title-bar
+   `ALPHA x.y.z` (tests accept any release there). Installed Home Screen
    copies compare pk-build with the live site and update themselves (silently
    between sieges, via an "Update ready" button during a siege). **A push without
    a new stamp never reaches installed copies.**
@@ -57,6 +58,12 @@ ships to players.
   `index.html`. Keep it accurate if run phases change.
 - Offline: `sw.js` keeps pages network-first and never touches `?check=` requests, so the
   updater always sees the live build. Bump `CACHE` in sw.js to purge old caches.
+- Game Center: at most 100 achievements / 1,000 points per game, so `achievementId()` in platform.js
+  reports a curated 73 (open each tier, wave 10,000 per tier, Tier I waves 10/50, hero levels); game.js
+  sends `tierUnlocked` and, once after load, `progress` so earlier progress is reported.
+  `store/game-center-achievements.csv` must match (tests/offline-platform.js). Store material: `store/README.md`.
+- Chamber banners: `chamber_art.py [name…]` composites `assets/chambers/<tab>.webp` from
+  `art/source_composition.png`; Treasury has its own (`treasury`).
 - Native app groundwork: `platform.js` (loaded before game.js) receives
   `platformEvent('saved'|'levelUp'|'milestone', …)` from game.js. On the web it only
   dispatches `pk:<name>` DOM events. Station/hero shots are drawn from painted launch

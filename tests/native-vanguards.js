@@ -51,6 +51,6 @@ for(const tier of [1,2,3,5,9,10,20,30]){
  assert(r.enemies.filter(e=>['shaman','frostbinder','thornweaver'].includes(e.type)).length<=3,'Existing three-caster cap remains active');
  assert.equal(world.save.primal_knight_onslaught_save_v1,undefined,'Native spawns never mutate permanent saves');
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),'Safari asset versions updated together');
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),'Safari asset versions updated together');
 console.log('PASS: 30 distinct regional vanguards, real capped slot replacements, live HUD and counterplay, no boss/tutorial/reward interference, no save changes.');
 console.log('LIMIT: physical iPhone visual and long-session thermal acceptance remains open.');

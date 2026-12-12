@@ -20,7 +20,7 @@ const env={Math,Image,Date,Blob,console,confirm(){return true},
  URL:{createObjectURL(){return'blob:test';},revokeObjectURL(){}}};
 vm.runInNewContext(js,env,{filename:'game.js'});
 const h=env.window.__PK_TEST_TOOLS__,p=h.p(),r=h.run();
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(css.includes('.explorer-bond')&&css.includes('.armory-explorer-bond'));
 const waves=[47,147,347,747],types=['guardian','raider','warg','ogre'];
 const names=['WAYFINDER SENTINEL','STAR-MAP COURIER','RELIQUARY HOWLER','CROWNLESS COLOSSUS'];

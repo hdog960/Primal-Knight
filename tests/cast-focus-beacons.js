@@ -15,7 +15,7 @@ const sandbox={Math,Image,Date,Blob,console,confirm(){return true},window:{__PK_
  localStorage:{getItem(k){return storage[k]??null;},setItem(k,v){storage[k]=String(v);},removeItem(k){delete storage[k];}},setTimeout(){return 0;},clearTimeout(){},requestAnimationFrame(){},performance:{now(){return 1000;}},URL:{createObjectURL(){return'blob:test';},revokeObjectURL(){}}};
 vm.runInNewContext(src,sandbox,{filename:'game.js'});
 const h=sandbox.window.__PK_TEST_TOOLS__,run=h.run(),player=h.p(),old=JSON.stringify(player);
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(css.includes('.encounter-ribbon[data-focus="true"]'));
 assert.equal(Object.keys(h.castFocusColors).length,8,'Exactly eight existing spell-warning types have static colors');
 assert.equal(h.castFocus(),null,'No target highlighted in lobby');

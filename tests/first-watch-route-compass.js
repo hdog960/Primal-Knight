@@ -22,7 +22,7 @@ function world(seed0=1526){
  assert(box.window.__PK_TEST_TOOLS__,'Actual source must expose QA helpers');
  return {h:box.window.__PK_TEST_TOOLS__,el,store};
 }
-assert(html.includes('ALPHA 0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html));
 assert(css.includes('.veteran-route-compass button{')&&css.includes('min-height:48px'));
 assert(css.includes('@media(max-width:610px){.veteran-route-compass{grid-template-columns:1fr}'));
 const w=world(),h=w.h,p=h.p();

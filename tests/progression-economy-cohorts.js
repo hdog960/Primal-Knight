@@ -25,7 +25,7 @@ function world(seed0,saveSource){
  assert(sandbox.window.__PK_TEST_TOOLS__,'Actual game hooks loaded');
  return {h:sandbox.window.__PK_TEST_TOOLS__,store,el};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(css.includes('.prosperity-grid')&&css.includes('min-height:44px'));
 assert(css.includes('@media(max-width:610px){.prosperity-grid{grid-template-columns:1fr}'));
 const test=world(15401),h=test.h,p=h.p();

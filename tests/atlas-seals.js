@@ -20,7 +20,7 @@ const ctx={Math,Date,Image,Blob,console,confirm(){return true},
  URL:{createObjectURL(){return'blob:test';},revokeObjectURL(){}}};
 vm.runInNewContext(js,ctx,{filename:'game.js'});
 const h=ctx.window.__PK_TEST_TOOLS__;let p=h.p(),r=h.run();
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(css.includes('.atlas-seal-entry'));
 assert.equal(h.atlasSealObjectiveCount,6);
 assert.equal(h.atlasSealBonusPerRealm,.0025);

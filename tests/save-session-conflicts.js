@@ -22,7 +22,7 @@ function boot(store={},rules={}){
   URL:{createObjectURL(){return'blob:test'},revokeObjectURL(){}}};
  vm.runInNewContext(js,env,{filename:'game.js'});return {h:env.window.__PK_TEST_TOOLS__,store,rules,el};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 const seed=boot();assert.equal(seed.h.save(),true);
 const original=seed.store[SAVE],checkpoint=seed.store[CK],source=JSON.parse(original);
 const external=boot({...seed.store}),newer=JSON.stringify({...source,level:64,gold:69000});

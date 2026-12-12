@@ -39,7 +39,7 @@ function make(kind='download'){
   shots:()=>screenshots,draws:()=>paints,canvas:el('game')};
 }
 async function test(){
- assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+ assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
  assert(html.includes('id="deviceCheckFrame"')&&html.includes('Share a PNG snapshot of the painted battlefield without HUD overlays'));
  assert(css.includes('.device-check-frame')&&css.includes('min-height:44px'));
  const a=make('download'),p=a.h.p(),r=a.h.run();

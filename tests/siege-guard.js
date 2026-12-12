@@ -18,7 +18,7 @@ const sandbox={Math,Date,Image,Blob,console,confirm(){return true},window:{__PK_
  URL:{createObjectURL(){return'blob:test'},revokeObjectURL(){}}};
 vm.runInNewContext(js,sandbox,{filename:'game.js'});
 const h=sandbox.window.__PK_TEST_TOOLS__,p=h.p(),r=h.run();
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27'));
 assert(html.includes('id="siegeGuardLobby"')&&html.includes('id="siegeGuardStatus"'));
 assert(css.includes('.siege-guard-panel'));
 assert.equal(h.siegeGuard.waves,0);assert.equal(h.siegeGuard.minutes,0);assert.equal(h.siegeGuard.wall,false);

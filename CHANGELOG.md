@@ -2,6 +2,14 @@
 
 Newest first. One or two lines per release, written for players.
 
+## 2026-12-11 (polish pass)
+- **Battle sits in the middle of tall phones** instead of leaving a big empty gap above the controls.
+- **Royal Treasury has its own illustration**, a golden coin engine, instead of borrowing Research's.
+- **Tidier screens:** hub titles and the close button no longer have a star printed over them in landscape, the Milestone Pass tier tabs fit on one line, the level tag keeps its XP on one line, and the territory name fits in the battle header on small iPhones.
+- **New app icon** (the knight on the wall at dusk) for the Home Screen and the browser tab.
+- The title bar's version number now always matches the live build.
+- Settings now says "Every purchase is optional" instead of the outdated "No purchases".
+
 ## 2026-12-10 (royal treasury)
 - **Royal Treasury** (Fortress → Treasury). The **Milestone Pass** pays a reward at the halfway wave and the gate of every tier. The free lane works now; a richer pass lane for each ten tiers comes with the App Store version. Passes never expire. A lobby button shows when rewards are ready.
 - Coming with the App Store version, every offer $4.99: the **Starter Pack**, the **Royal Charter** (+10% Gold and Essence for good), the **Herald's Seal** (no ads: bonuses claimed instantly, a doubled daily supply drop, 2 hours of War Banner), and optional ad bonuses (siege spoils, War Banner, daily supply drop). Ads only ever play when you tap for a bonus.

@@ -103,6 +103,6 @@ assert.equal(el('worldAtlas').hidden,true,'Beginning a real siege dismisses the 
 assert.equal(matte.src,'','Starting a siege releases hidden atlas SVGs');
 assert.equal(cloth.src,'');
 assert(created<=noMore+2,'Live canvas only loads its own selected tier backgrounds');
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 console.log('PASS: original-vs-regional full artwork compare, correct aria toggle, reset on navigation, releases SVG URLs on close/Tier I/siege, deterministic reopens and no saved progress/equipment mutation.');
 console.log('LIMIT: browser GC and iPhone memory/thermals cannot be measured in headless DOM mocks.');

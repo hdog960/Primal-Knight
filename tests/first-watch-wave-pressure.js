@@ -27,7 +27,7 @@ function world(seed0=1519,source){
  assert(box.window.__PK_TEST_TOOLS__,'Original test instrumentation must remain enabled');
  return {h:box.window.__PK_TEST_TOOLS__,store,el};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),'Versioned iPhone assets');
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),'Versioned iPhone assets');
 assert(css.includes('.wave-pressure-ledger')&&css.includes('@media(max-width:760px){.wave-pressure-grid{grid-template-columns:1fr}}'));
 const empty=world(151901);
 assert.equal(empty.h.wavePressureLedger(1),null,'No invented evidence before actual wave');

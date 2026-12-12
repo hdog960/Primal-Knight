@@ -27,7 +27,7 @@ function world(seed0,source){
  return {h:sandbox.window.__PK_TEST_TOOLS__,el,store};
 }
 
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(css.includes('.march-build-audit')&&css.includes('.march-build-sections'));
 assert(css.includes('@media(max-width:760px){.march-build-sections{grid-template-columns:1fr}}'));
 assert(css.includes('min-height:44px'));
@@ -175,7 +175,7 @@ function prepareMidgameBuild(w){
 
 // Alpha 0.15.27: UI-only price fixtures. All synthetic chapter flags and
 // balances below are boundaries, NEVER claimed as earned play.
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27'));
 assert(css.includes('.veteran-envelope')&&css.includes('.veteran-envelope-paths'));
 assert(css.includes('@media(max-width:610px){.veteran-envelope-paths{grid-template-columns:1fr}}'));
 const price=(id,lv)=>{

@@ -25,7 +25,7 @@ const sandbox={Math,Date,Blob,Image,console,confirm(){return true},
  URL:{createObjectURL(){return'blob:test'},revokeObjectURL(){}}};
 vm.runInNewContext(source,sandbox,{filename:'game.js'});
 const h=sandbox.window.__PK_TEST_TOOLS__,run=h.run(),p=h.p();
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(html.includes('id="specialistAlert"')&&html.includes('id="specialistAlertTime"')&&html.includes('id="specialistAlertBreak"'));
 assert(html.includes('aria-label="Live enemy casting and interruption progress"')&&html.includes('aria-live="off"'));
 assert(css.includes('.encounter-ribbon .specialist-alert[hidden]')&&css.includes('.specialist-alert-tracks'));

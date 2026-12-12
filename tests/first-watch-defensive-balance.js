@@ -6,7 +6,7 @@ const source=fs.readFileSync('game.js','utf8'),html=fs.readFileSync('index.html'
 const wardTerm='*(1-fortitudeBreachWard())';
 assert.equal(source.split(wardTerm).length-1,1,'One precise Fortitude ward multiplier in actual breach damage');
 const oldFormulaSource=source.replace(wardTerm,'');
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 const SAVE='primal_knight_onslaught_save_v1',paths=['might','balanced','guardian'];
 class El{
  constructor(id){this.id=id;this.dataset={};this.style={};this.attrs={};this.innerHTML='';this.textContent='';this.disabled=false;this.hidden=false;this.className='';this.scrollTop=0;this.width=960;this.height=540;this.listeners={};this.classList={add(){},remove(){},toggle(){}}}

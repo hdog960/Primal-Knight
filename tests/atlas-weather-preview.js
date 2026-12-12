@@ -42,7 +42,7 @@ function create(reduceMotion=false){
  return{h:sandbox.window.__PK_TEST_TOOLS__,el,store,draws,downloads,images:()=>images};
 }
 async function main(){
- assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+ assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
  assert(html.indexOf('id="atlasMatte"')<html.indexOf('id="atlasWeather"'));
  assert(html.indexOf('id="atlasWeather"')<html.indexOf('id="atlasBossStage"'));
  assert(html.indexOf('id="atlasBossStage"')<html.indexOf('id="atlasForeground"'));

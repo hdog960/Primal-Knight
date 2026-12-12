@@ -25,7 +25,7 @@ function boot(store={},rules={}){
  vm.runInNewContext(js,env,{filename:'game.js'});
  return {h:env.window.__PK_TEST_TOOLS__,store,rules,storage,el,w,d,document};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 const starter=boot();assert.equal(starter.h.save(),true);
 const original=starter.store[SAVE],shared={...starter.store},live=boot(shared);
 assert.equal(live.h.enterSiege(),true,'A legitimate unblocked siege can start');

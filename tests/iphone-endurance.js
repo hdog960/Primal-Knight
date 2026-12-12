@@ -18,7 +18,7 @@ const env={Math,Image,Date,Blob,console,confirm(){return true},window:{__PK_TEST
  performance:{now(){return 1000;}},setTimeout(){return 0;},clearTimeout(){},requestAnimationFrame(){},URL:{createObjectURL(){return 'blob:test';},revokeObjectURL(){}}};
 vm.runInNewContext(js,env,{filename:'game.js'});
 const h=env.window.__PK_TEST_TOOLS__,p=h.p(),r=h.run();
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 assert(html.includes('id="deviceCheckEndurance"')&&html.includes('id="deviceCheckReset"'));
 assert(css.includes('.device-check-buttons')&&css.includes('#deviceCheckEndurance'));
 const oldSave=JSON.stringify(p),oldStorage=JSON.stringify(store);

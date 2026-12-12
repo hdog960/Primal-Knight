@@ -17,7 +17,7 @@ function make(initial=''){
  vm.runInNewContext(source,sandbox,{filename:'game.js'});
  return{h:sandbox.window.__PK_TEST_TOOLS__,el,saved,paints,images};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),'Cache versions all match');
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'),'Cache versions all match');
 assert(html.includes('id="clarityLensToggle"')&&html.includes('aria-pressed="false"'),'Optional lens has a real battlefield control');
 assert(css.includes('.clarity-lens-toggle:focus-visible')&&css.includes('min-height:44px'),'Keyboard and iPhone portrait target are visible');
 const w=make(),{h,el,saved,paints,images}=w,r=h.run(),p=h.p(),characterBefore=JSON.stringify(p),imageCount=images.length;

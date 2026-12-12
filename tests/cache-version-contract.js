@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { assetVersionAtLeast } = require('./asset-version.js');
 const html = fs.readFileSync('index.html', 'utf8');
-assert(html.includes('ALPHA 0.15.27'), 'Release banner is still Alpha 0.15.27');
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html), 'Release banner is still Alpha 0.15.27');
 const viewport = /<meta\s+name="viewport"\s+content="([^"]+)"/.exec(html);
 assert(viewport, 'mobile viewport metadata exists');
 assert(/(?:^|,)\s*viewport-fit=cover(?:,|$)/.test(viewport[1]), 'safe-area layout retained');

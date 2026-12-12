@@ -37,7 +37,7 @@ function boot(store={},rules={}){
  vm.runInNewContext(js,env,{filename:'game.js'});
  return {h:env.window.__PK_TEST_TOOLS__,store,rules,el};
 }
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27'));
 assert(css.includes('.save-recovery-panel.save-recovery-danger'));
 const original=boot();assert.equal(original.h.save(),true);
 const base=JSON.parse(original.store[SAVE]),primary=original.store[SAVE],ck=original.store[CK];

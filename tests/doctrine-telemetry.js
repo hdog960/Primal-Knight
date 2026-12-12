@@ -68,6 +68,6 @@ const release='0.15.27';
 const assetVersion=kind=>html.match(new RegExp('(?:href|src)="'+kind+'\\?v=([^"]+)"'))?.[1];
 const versionParts=value=>{const m=value?.match(/^(\d+)\.(\d+)\.(\d+)(?:-[a-z0-9-]+)?$/i);return m&&m.slice(1,4).map(Number);};
 const atLeast=(actual,minimum)=>{const a=versionParts(actual),b=versionParts(minimum);return !!(a&&b&&(a[0]>b[0]||a[0]===b[0]&&(a[1]>b[1]||a[1]===b[1]&&a[2]>=b[2])));};
-assert(html.includes('ALPHA '+release)&&atLeast(assetVersion('game.js'),release)&&atLeast(assetVersion('style.css'),release),
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&atLeast(assetVersion('game.js'),release)&&atLeast(assetVersion('style.css'),release),
  'Release banner and code-asset cache keys must meet the release floor');
 console.log('PASS: live cast reasons, held combat seconds, Waiting/Held UI, genuine Siege Chronicle report, save and clean retry.');

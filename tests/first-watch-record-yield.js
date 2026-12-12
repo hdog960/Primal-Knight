@@ -22,7 +22,7 @@ function world(seed0=1525){
  assert(box.window.__PK_TEST_TOOLS__);
  return {h:box.window.__PK_TEST_TOOLS__,store};
 }
-assert(html.includes('ALPHA 0.15.27')&&css.includes('.veteran-route-evidence'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&css.includes('.veteran-route-evidence'));
 const w=world(),h=w.h,p=h.p();
 assert.equal(h.recentVeteranRouteEvidence(2),null,'Only unlocked territories are inspected');
 assert.equal(h.recentVeteranRouteEvidence(1).sorties,0);

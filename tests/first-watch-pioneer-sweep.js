@@ -23,7 +23,7 @@ function world(seed0=1527,source=null){
  assert(box.window.__PK_TEST_TOOLS__);
  return {h:box.window.__PK_TEST_TOOLS__,el,store};
 }
-assert(html.includes('ALPHA 0.15.27')&&css.includes('.veteran-pioneer-sweep>button{'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&css.includes('.veteran-pioneer-sweep>button{'));
 assert(css.includes('min-height:48px'));
 assert(game.includes("const locked=saveWriteBlocked||run.phase==='fighting'||run.phase==='intermission'||!verifyPrimaryContinuity();\n return '<section class=\"veteran-pioneer-sweep\""),
  'Pioneer Sweep route controls must mirror the guarded selector continuity check');

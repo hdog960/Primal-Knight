@@ -169,7 +169,7 @@ assert.equal(p.combatDoctrine,'vanguard','Unrelated tier navigation cannot accid
 const saveData=JSON.parse(sim.store.primal_knight_onslaught_save_v1);
 assert.equal(Object.prototype.hasOwnProperty.call(saveData,'warCouncil'),false,'Recommendations do not add a permanent save field');
 assert.equal(Object.prototype.hasOwnProperty.call(saveData,'tactics'),false,'No artificial permanent encounter data is stored');
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27'),
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27'),
  'Alpha 0.11.2 has new iPhone Home Screen cache-busted assets');
 assert(css.includes('.war-council-choice button')&&css.includes('min-height:44px'),
  'One-tap recommendation is a readable 44px mobile control');

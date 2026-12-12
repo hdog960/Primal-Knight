@@ -27,7 +27,7 @@ vm.runInNewContext(game,sandbox,{filename:'game.js'});
 const h=sandbox.window.__PK_TEST_TOOLS__,p=h.p(),run=h.run();
 assert(html.includes('id="realmAtmosphere"')&&html.includes('aria-label="Current battlefield weather"'));
 assert(css.includes('.hudbox .realm-atmosphere')&&css.includes('text-overflow:ellipsis'));
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
 const before=JSON.stringify(p),events=[],style={fillStyle:''};
 const context={save(){events.push(['save'])},restore(){events.push(['restore'])},
  fillRect(x,y,w,h){events.push(['rect',x,y,w,h,style.fillStyle])},

@@ -23,7 +23,7 @@ function boot(store={}){
  return {h:sandbox.window.__PK_TEST_TOOLS__,store,el};
 }
 const {h,store}=boot();let p=h.p();
-assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27'));
 assert(css.includes('.portable-backup-panel'));
 assert.equal(h.portableBackupFormat,'primal-knight-verified-v1');
 assert(h.renderPortableBackupPanel().includes('DOWNLOAD VERIFIED BACKUP'));

@@ -44,7 +44,7 @@ function world(mode='download'){
  return{h,el,store,composites,gamePaints,links,shares,exports:()=>exports};
 }
 async function test(){
- assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+ assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
  assert(html.includes('id="deviceCheckCompare"')&&html.includes('aria-label="Share a side-by-side original and tactical lens battlefield comparison PNG"'));
  assert(css.includes('.device-check-compare')&&css.includes('min-height:44px'));
  const w=world(),{h,store,composites}=w,r=h.run(),p=h.p();

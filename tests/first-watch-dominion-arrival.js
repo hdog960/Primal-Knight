@@ -23,7 +23,7 @@ function world(seed0=1523){
  assert(box.window.__PK_TEST_TOOLS__);
  return {h:box.window.__PK_TEST_TOOLS__,store};
 }
-assert(html.includes('ALPHA 0.15.27')&&css.includes('.dominion-arrival-note'));
+assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&css.includes('.dominion-arrival-note'));
 assert(css.includes('@media(max-width:760px){.dominion-arrival-note{padding:12px'));
 const h=world().h,f=h.outerDominionArrivalFactor;
 for(const tier of [1,2,16,18,20,30])for(const wave of [1,20,21,60,99,100,101,10000])

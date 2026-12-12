@@ -48,7 +48,7 @@ function session(type='download'){
   encoded:()=>encoded,images:()=>newImages,block:()=>{canvasBlocked=true}};
 }
 async function main(){
- assert(html.includes('ALPHA 0.15.27')&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
+ assert(/ALPHA \d+\.\d+\.\d+<\/em>/.test(html)&&assetVersionAtLeast(html,'game.js','0.15.27')&&assetVersionAtLeast(html,'style.css','0.15.27'));
  assert(html.includes('id="atlasBase"')&&html.includes('id="atlasForeground"')&&html.includes('id="atlasExport"'));
  assert(css.includes('.atlas-inspect-row #atlasExport')&&css.includes('min-height:44px'));
  const w=session('download'),{h,el}=w,p=h.p(),before=JSON.stringify(p),run=h.run();

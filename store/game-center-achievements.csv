@@ -1,0 +1,74 @@
+id,reference_name,title,description_before,description_after,points
+pk.t1.w10,First steps,First Steps,Clear wave 10 in Tier I.,You cleared wave 10 in Tier I.,5
+pk.t1.w50,Holding the line,Holding the Line,Clear wave 50 in Tier I.,You cleared wave 50 in Tier I.,5
+pk.tier2,Open Tier II,Ashen Frontier,Open Tier II: Ashen Frontier.,You opened Tier II: Ashen Frontier.,10
+pk.tier3,Open Tier III,Frostbound Pass,Open Tier III: Frostbound Pass.,You opened Tier III: Frostbound Pass.,10
+pk.tier4,Open Tier IV,Sunken Dominion,Open Tier IV: Sunken Dominion.,You opened Tier IV: Sunken Dominion.,10
+pk.tier5,Open Tier V,Stormscar Reach,Open Tier V: Stormscar Reach.,You opened Tier V: Stormscar Reach.,10
+pk.tier6,Open Tier VI,Hollow Kingdom,Open Tier VI: Hollow Kingdom.,You opened Tier VI: Hollow Kingdom.,10
+pk.tier7,Open Tier VII,Emberfall Vale,Open Tier VII: Emberfall Vale.,You opened Tier VII: Emberfall Vale.,10
+pk.tier8,Open Tier VIII,Eclipse Bastion,Open Tier VIII: Eclipse Bastion.,You opened Tier VIII: Eclipse Bastion.,10
+pk.tier9,Open Tier IX,Ancient Wilds,Open Tier IX: Ancient Wilds.,You opened Tier IX: Ancient Wilds.,10
+pk.tier10,Open Tier X,Astral Descent,Open Tier X: Astral Descent.,You opened Tier X: Astral Descent.,10
+pk.tier11,Open Tier XI,Shattered Crown,Open Tier XI: Shattered Crown.,You opened Tier XI: Shattered Crown.,10
+pk.tier12,Open Tier XII,Primordial Siege,Open Tier XII: Primordial Siege.,You opened Tier XII: Primordial Siege.,10
+pk.tier13,Open Tier XIII,Cinder Throne,Open Tier XIII: Cinder Throne.,You opened Tier XIII: Cinder Throne.,10
+pk.tier14,Open Tier XIV,Obsidian Expanse,Open Tier XIV: Obsidian Expanse.,You opened Tier XIV: Obsidian Expanse.,10
+pk.tier15,Open Tier XV,Eternal Rift,Open Tier XV: Eternal Rift.,You opened Tier XV: Eternal Rift.,10
+pk.tier16,Open Tier XVI,Last Kingdom,Open Tier XVI: Last Kingdom.,You opened Tier XVI: Last Kingdom.,10
+pk.tier17,Open Tier XVII,Bloodglass Frontier,Open Tier XVII: Bloodglass Frontier.,You opened Tier XVII: Bloodglass Frontier.,10
+pk.tier18,Open Tier XVIII,Moonveil Catacombs,Open Tier XVIII: Moonveil Catacombs.,You opened Tier XVIII: Moonveil Catacombs.,10
+pk.tier19,Open Tier XIX,Sunforged Divide,Open Tier XIX: Sunforged Divide.,You opened Tier XIX: Sunforged Divide.,10
+pk.tier20,Open Tier XX,Thorned Crown,Open Tier XX: Thorned Crown.,You opened Tier XX: Thorned Crown.,10
+pk.tier21,Open Tier XXI,Gloamwater Depths,Open Tier XXI: Gloamwater Depths.,You opened Tier XXI: Gloamwater Depths.,10
+pk.tier22,Open Tier XXII,Shattered Zenith,Open Tier XXII: Shattered Zenith.,You opened Tier XXII: Shattered Zenith.,10
+pk.tier23,Open Tier XXIII,Dreadroot Wilds,Open Tier XXIII: Dreadroot Wilds.,You opened Tier XXIII: Dreadroot Wilds.,10
+pk.tier24,Open Tier XXIV,The Hollow Star,Open Tier XXIV: The Hollow Star.,You opened Tier XXIV: The Hollow Star.,10
+pk.tier25,Open Tier XXV,Obsidian Choir,Open Tier XXV: Obsidian Choir.,You opened Tier XXV: Obsidian Choir.,10
+pk.tier26,Open Tier XXVI,Thundergrave Expanse,Open Tier XXVI: Thundergrave Expanse.,You opened Tier XXVI: Thundergrave Expanse.,10
+pk.tier27,Open Tier XXVII,The Golden Abyss,Open Tier XXVII: The Golden Abyss.,You opened Tier XXVII: The Golden Abyss.,10
+pk.tier28,Open Tier XXVIII,The Fallen Pantheon,Open Tier XXVIII: The Fallen Pantheon.,You opened Tier XXVIII: The Fallen Pantheon.,10
+pk.tier29,Open Tier XXIX,Worldscar Dominion,Open Tier XXIX: Worldscar Dominion.,You opened Tier XXIX: Worldscar Dominion.,10
+pk.tier30,Open Tier XXX,The Origin Gate,Open Tier XXX: The Origin Gate.,You opened Tier XXX: The Origin Gate.,10
+pk.t1.w10000,Tier I wave 10000,Unbroken: Verdant March,Reach wave 10000 in Tier I.,You reached wave 10000 in Tier I.,15
+pk.t2.w10000,Tier II wave 10000,Unbroken: Ashen Frontier,Reach wave 10000 in Tier II.,You reached wave 10000 in Tier II.,15
+pk.t3.w10000,Tier III wave 10000,Unbroken: Frostbound Pass,Reach wave 10000 in Tier III.,You reached wave 10000 in Tier III.,15
+pk.t4.w10000,Tier IV wave 10000,Unbroken: Sunken Dominion,Reach wave 10000 in Tier IV.,You reached wave 10000 in Tier IV.,15
+pk.t5.w10000,Tier V wave 10000,Unbroken: Stormscar Reach,Reach wave 10000 in Tier V.,You reached wave 10000 in Tier V.,15
+pk.t6.w10000,Tier VI wave 10000,Unbroken: Hollow Kingdom,Reach wave 10000 in Tier VI.,You reached wave 10000 in Tier VI.,15
+pk.t7.w10000,Tier VII wave 10000,Unbroken: Emberfall Vale,Reach wave 10000 in Tier VII.,You reached wave 10000 in Tier VII.,15
+pk.t8.w10000,Tier VIII wave 10000,Unbroken: Eclipse Bastion,Reach wave 10000 in Tier VIII.,You reached wave 10000 in Tier VIII.,15
+pk.t9.w10000,Tier IX wave 10000,Unbroken: Ancient Wilds,Reach wave 10000 in Tier IX.,You reached wave 10000 in Tier IX.,15
+pk.t10.w10000,Tier X wave 10000,Unbroken: Astral Descent,Reach wave 10000 in Tier X.,You reached wave 10000 in Tier X.,15
+pk.t11.w10000,Tier XI wave 10000,Unbroken: Shattered Crown,Reach wave 10000 in Tier XI.,You reached wave 10000 in Tier XI.,15
+pk.t12.w10000,Tier XII wave 10000,Unbroken: Primordial Siege,Reach wave 10000 in Tier XII.,You reached wave 10000 in Tier XII.,15
+pk.t13.w10000,Tier XIII wave 10000,Unbroken: Cinder Throne,Reach wave 10000 in Tier XIII.,You reached wave 10000 in Tier XIII.,15
+pk.t14.w10000,Tier XIV wave 10000,Unbroken: Obsidian Expanse,Reach wave 10000 in Tier XIV.,You reached wave 10000 in Tier XIV.,15
+pk.t15.w10000,Tier XV wave 10000,Unbroken: Eternal Rift,Reach wave 10000 in Tier XV.,You reached wave 10000 in Tier XV.,15
+pk.t16.w10000,Tier XVI wave 10000,Unbroken: Last Kingdom,Reach wave 10000 in Tier XVI.,You reached wave 10000 in Tier XVI.,15
+pk.t17.w10000,Tier XVII wave 10000,Unbroken: Bloodglass Frontier,Reach wave 10000 in Tier XVII.,You reached wave 10000 in Tier XVII.,15
+pk.t18.w10000,Tier XVIII wave 10000,Unbroken: Moonveil Catacombs,Reach wave 10000 in Tier XVIII.,You reached wave 10000 in Tier XVIII.,15
+pk.t19.w10000,Tier XIX wave 10000,Unbroken: Sunforged Divide,Reach wave 10000 in Tier XIX.,You reached wave 10000 in Tier XIX.,15
+pk.t20.w10000,Tier XX wave 10000,Unbroken: Thorned Crown,Reach wave 10000 in Tier XX.,You reached wave 10000 in Tier XX.,15
+pk.t21.w10000,Tier XXI wave 10000,Unbroken: Gloamwater Depths,Reach wave 10000 in Tier XXI.,You reached wave 10000 in Tier XXI.,15
+pk.t22.w10000,Tier XXII wave 10000,Unbroken: Shattered Zenith,Reach wave 10000 in Tier XXII.,You reached wave 10000 in Tier XXII.,15
+pk.t23.w10000,Tier XXIII wave 10000,Unbroken: Dreadroot Wilds,Reach wave 10000 in Tier XXIII.,You reached wave 10000 in Tier XXIII.,15
+pk.t24.w10000,Tier XXIV wave 10000,Unbroken: The Hollow Star,Reach wave 10000 in Tier XXIV.,You reached wave 10000 in Tier XXIV.,15
+pk.t25.w10000,Tier XXV wave 10000,Unbroken: Obsidian Choir,Reach wave 10000 in Tier XXV.,You reached wave 10000 in Tier XXV.,15
+pk.t26.w10000,Tier XXVI wave 10000,Unbroken: Thundergrave Expanse,Reach wave 10000 in Tier XXVI.,You reached wave 10000 in Tier XXVI.,15
+pk.t27.w10000,Tier XXVII wave 10000,Unbroken: The Golden Abyss,Reach wave 10000 in Tier XXVII.,You reached wave 10000 in Tier XXVII.,15
+pk.t28.w10000,Tier XXVIII wave 10000,Unbroken: The Fallen Pantheon,Reach wave 10000 in Tier XXVIII.,You reached wave 10000 in Tier XXVIII.,15
+pk.t29.w10000,Tier XXIX wave 10000,Unbroken: Worldscar Dominion,Reach wave 10000 in Tier XXIX.,You reached wave 10000 in Tier XXIX.,15
+pk.t30.w10000,Tier XXX wave 10000,Unbroken: The Origin Gate,Reach wave 10000 in Tier XXX.,You reached wave 10000 in Tier XXX.,15
+pk.level25,Hero level 25,Hero Level 25,Reach hero level 25.,Your knight reached level 25.,5
+pk.level50,Hero level 50,Hero Level 50,Reach hero level 50.,Your knight reached level 50.,5
+pk.level100,Hero level 100,Hero Level 100,Reach hero level 100.,Your knight reached level 100.,10
+pk.level200,Hero level 200,Hero Level 200,Reach hero level 200.,Your knight reached level 200.,10
+pk.level300,Hero level 300,Hero Level 300,Reach hero level 300.,Your knight reached level 300.,10
+pk.level400,Hero level 400,Hero Level 400,Reach hero level 400.,Your knight reached level 400.,10
+pk.level500,Hero level 500,Hero Level 500,Reach hero level 500.,Your knight reached level 500.,10
+pk.level600,Hero level 600,Hero Level 600,Reach hero level 600.,Your knight reached level 600.,10
+pk.level700,Hero level 700,Hero Level 700,Reach hero level 700.,Your knight reached level 700.,10
+pk.level800,Hero level 800,Hero Level 800,Reach hero level 800.,Your knight reached level 800.,10
+pk.level900,Hero level 900,Hero Level 900,Reach hero level 900.,Your knight reached level 900.,10
+pk.level1000,Hero level 1000,Hero Level 1000,Reach hero level 1000.,Your knight reached level 1000.,10
